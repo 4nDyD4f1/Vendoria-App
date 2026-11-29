@@ -6,6 +6,7 @@ import OrderReport from './OrderReport';
 import { api, apiUrl } from '../../api';
 import './live-orders.css';
 import Skeleton from '../../components/Skeleton';
+import { whatsappUrl } from './whatsapp';
 
 const statuses = {
   semua: 'Semua', menunggu_pembayaran: 'Menunggu pembayaran', menunggu_konfirmasi: 'Menunggu konfirmasi',
@@ -158,7 +159,7 @@ function OrderDetail({ owner, reference, mode }) {
         {data.refunds.length > 0 && <section className="co-card"><h2>Pengembalian dana</h2><ul className="co-records">{data.refunds.map(refund => <li key={refund.id}><div><strong>{money(refund.amount)} · {label(refund.status)}</strong><p className="co-note">{refund.reason}</p><p>{date(refund.refundedAt || refund.requestedAt, true)}</p></div></li>)}</ul></section>}
         {data.review ? <section className="co-card"><h2>Ulasan Anda</h2><p className="co-review-rating"><Star size={18} />{data.review.rating} / 5</p>{data.review.comment && <p className="co-note">{data.review.comment}</p>}<p className="co-muted">{date(data.review.at, true)}</p></section> : order.canReview && <section className="co-card"><ReviewForm owner={owner} order={order} onSaved={saved => { resource.accept(saved); setNotice('Ulasan berhasil disimpan.'); }} /></section>}
       </div><aside className="co-card co-payment-summary"><h2>Ringkasan biaya</h2><dl className="co-details"><div><dt>Total sewa</dt><dd>{money(order.totalRental)}</dd></div><div><dt>Deposit jaminan</dt><dd>{money(order.totalDp)}</dd></div><div><dt>Pembayaran terverifikasi</dt><dd>{money(order.paid)}</dd></div></dl><p className="co-muted">Deposit tidak mengurangi biaya sewa. Dikembalikan setelah alat diperiksa tanpa masalah.</p><PayLink order={order} />
-        {data.vendorPhone && <a className="co-secondary" href={`tel:${data.vendorPhone.replace(/[^+0-9]/g, '')}`}>Hubungi vendor</a>}
+        {data.vendorPhone && <a className="co-secondary" href={whatsappUrl(data.vendorPhone)} target="_blank" rel="noopener noreferrer">Hubungi vendor</a>}
         {['dikonfirmasi', 'berjalan', 'dikembalikan'].includes(order.status) && !order.awaitingSettlement && <Link className="co-secondary" to={`${detailPath(order)}/lapor`}>Laporkan Pesanan</Link>}
         {order.status === 'menunggu_konfirmasi' && <p className="co-muted">Menunggu konfirmasi pesanan oleh vendor.</p>}
       </aside></div>
