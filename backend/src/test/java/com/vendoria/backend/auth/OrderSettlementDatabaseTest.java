@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Deposit sebagai jaminan + pelunasan sebelum penyerahan, ujung ke ujung. Semua fixture di-rollback. */
+// Test integrasi pelunasan, deposit, dan laporan pesanan.
 @SpringBootTest
 @Transactional
 class OrderSettlementDatabaseTest {
@@ -38,6 +39,7 @@ class OrderSettlementDatabaseTest {
     private long customer, vendorUser, admin, vendor, item, order;
     private String token;
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r -> { r.setRemoteAddr(token); return r; })).build();
@@ -109,6 +111,7 @@ class OrderSettlementDatabaseTest {
     }
     private void handedOver() throws Exception { evidence(); vendorOrder("proses", "dikonfirmasi").andExpect(status().isOk()); }
 
+    // Barang tidak sampai: semua uang kembali dan pesanan batal.
     @Test void goodsThatNeverArriveRefundEverythingAndCancelTheOrder() throws Exception {
         report(customer, body("tidak_sampai", null, 0), false).andExpect(status().isConflict()); // belum lunas
         settle(payPelunasan());
@@ -131,6 +134,7 @@ class OrderSettlementDatabaseTest {
         read(vendorUser, "/api/vendor/payouts").andExpect(jsonPath("$.available.amount").value(0));
     }
 
+    // Barang kurang: hanya unit itu yang di-refund, biaya platform atas sisanya.
     @Test void missingUnitsRefundOnlyThoseAndFeeAppliesToTheRest() throws Exception {
         jdbc.update("update detail_item set jumlah_sewa=3,harga_saat_sewa=10000000 where order_id=?", order);
         settle(payPelunasan()); dates(0, 1); handedOver();
@@ -152,6 +156,7 @@ class OrderSettlementDatabaseTest {
         read(vendorUser, "/api/vendor/payouts").andExpect(jsonPath("$.available.fee").value(1200000)).andExpect(jsonPath("$.available.amount").value(18800000));
     }
 
+    // Barang tidak sesuai: refund setelah barang kembali.
     @Test void wrongGoodsAreRefundedOnlyAfterTheyComeBack() throws Exception {
         settle(payPelunasan()); dates(0, 1); handedOver();
         report(customer, body("tidak_sesuai", null, 0), true).andExpect(status().isOk());
@@ -164,6 +169,7 @@ class OrderSettlementDatabaseTest {
         assertEquals(31000000L, refunded());
     }
 
+    // Barang tak berfungsi: refund sisa hari; jendela lapor singkat tertutup.
     @Test void brokenGoodsRefundTheRemainingDaysAndTheShortWindowCloses() throws Exception {
         settle(payPelunasan()); dates(-1, 3); handedOver();
         jdbc.update("update riwayat_status_pesanan set diubah_pada=now()-interval '25 hours' where order_id=? and status_baru='berjalan'", order);
@@ -173,6 +179,7 @@ class OrderSettlementDatabaseTest {
         decide("{\"status\":\"disetujui\"}").andExpect(status().isOk()).andExpect(jsonPath("$.compensation").value(22500000)); // 3 dari 4 hari
     }
 
+    // Laporan "lainnya" butuh nominal; penolakan membuka kembali pesanan.
     @Test void otherReportsNeedAnAmountAndRejectionReleasesTheOrder() throws Exception {
         settle(payPelunasan()); dates(0, 1);
         report(customer, body("lainnya", null, 0), true).andExpect(status().isOk());
@@ -183,6 +190,7 @@ class OrderSettlementDatabaseTest {
         handedOver();
     }
 
+    // Serah terima menunggu sewa lunas di luar deposit.
     @Test void handoverWaitsForFullRentOnTopOfTheDeposit() throws Exception {
         evidence();
         read(vendorUser, "/api/vendor/orders/" + order).andExpect(jsonPath("$.order.awaiting_settlement").value(true)).andExpect(jsonPath("$.order.can_process").value(false));
@@ -197,6 +205,7 @@ class OrderSettlementDatabaseTest {
         vendorOrder("proses", "dikonfirmasi").andExpect(status().isOk()).andExpect(jsonPath("$.order.status_pesanan").value("berjalan"));
     }
 
+    // Barang utuh: deposit dikembalikan lewat transfer admin.
     @Test void undamagedGoodsReturnTheDepositThroughAnAdminTransfer() throws Exception {
         evidence(); settle(payPelunasan());
         for (String from : new String[] {"dikonfirmasi", "berjalan", "dikembalikan"}) vendorOrder("proses", from).andExpect(status().isOk());
@@ -215,6 +224,7 @@ class OrderSettlementDatabaseTest {
         read(vendorUser, "/api/vendor/payouts").andExpect(jsonPath("$.available.amount").value(28200000)).andExpect(jsonPath("$.available.deposit").value(0));
     }
 
+    // Laporan kerusakan disetujui: seluruh deposit jadi hak vendor.
     @Test void approvedDamageReportGivesTheWholeDepositToTheVendor() throws Exception {
         evidence(); settle(payPelunasan());
         damage().andExpect(status().isConflict()); // belum tahap pemeriksaan pengembalian
@@ -236,6 +246,7 @@ class OrderSettlementDatabaseTest {
         read(admin, "/api/admin/reports/payouts").andExpect(jsonPath("$[?(@.order=='VND-ST-" + token.substring(0, 8) + "')].deposit").value(1000000));
     }
 
+    // Laporan kerusakan ditolak: deposit tetap kembali.
     @Test void rejectedDamageReportStillReturnsTheDeposit() throws Exception {
         evidence(); settle(payPelunasan());
         for (String from : new String[] {"dikonfirmasi", "berjalan"}) vendorOrder("proses", from).andExpect(status().isOk());
@@ -245,6 +256,7 @@ class OrderSettlementDatabaseTest {
         assertEquals(1, refunds());
     }
 
+    // Batal sebelum pelunasan, dan pembayaran terlambat, kembali ke customer.
     @Test void cancellingBeforeSettlementAndLatePaymentsGoBackToTheCustomer() throws Exception {
         String reference = payPelunasan();
         vendorOrder("batalkan", "dikonfirmasi").andExpect(status().isOk());
@@ -254,6 +266,7 @@ class OrderSettlementDatabaseTest {
         assertEquals("dibatalkan", jdbc.queryForObject("select status_pesanan from pemesanan where order_id=?", String.class, order));
     }
 
+    // Bayar tagihan sama dua kali: pembayaran kedua di-refund.
     @Test void payingTheSameBillTwiceRefundsTheSecondPayment() throws Exception {
         String first = payPelunasan();
         Thread.sleep(1100); // referensi memakai detik + 4 angka acak

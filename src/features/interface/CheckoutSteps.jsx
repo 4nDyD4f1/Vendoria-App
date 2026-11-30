@@ -6,6 +6,7 @@ export const money = value => `Rp${Number(value).toLocaleString('id-ID')}`;
 const steps = ['Keranjang & Acara', 'Pembayaran', 'Terkonfirmasi'];
 
 /** Kepala tiga langkah alur sewa: /keranjang -> /pembayaran/bank -> /booking/terkonfirmasi. */
+// Judul halaman checkout beserta penanda langkah.
 export default function CheckoutHead({ current, crumb, title, subtitle }) {
   return <>
     <nav className="cart-breadcrumb" aria-label="Breadcrumb"><Link to="/">Beranda</Link><ChevronRight size={13} /><span>{crumb}</span></nav>

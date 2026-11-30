@@ -9,9 +9,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+// DTO pengaturan vendor.
 final class VendorSettingsDtos {
 	private VendorSettingsDtos() {}
 
+	// Body data pemilik; input dinormalkan sebelum divalidasi.
 	record OwnerRequest(
 			@NotBlank(message = "Nama lengkap wajib diisi") @Size(max = 120) String nama,
 			@NotBlank(message = "Email wajib diisi") @Email(message = "Format email tidak valid") @Size(max = 255) String email,
@@ -26,6 +28,7 @@ final class VendorSettingsDtos {
 		}
 	}
 
+	// Body profil bisnis; kolom opsional yang kosong disimpan sebagai null.
 	record BusinessRequest(
 			@JsonProperty("nama_vendor") @NotBlank(message = "Nama bisnis wajib diisi") @Size(max = 150) String namaVendor,
 			@Size(max = 100, message = "Kota maksimal 100 karakter") String kota,
@@ -39,6 +42,7 @@ final class VendorSettingsDtos {
 		}
 	}
 
+	// Data pemilik; emailLocked = email tak boleh diubah.
 	record OwnerProfile(
 			@JsonProperty("user_id") Long userId,
 			String nama,
@@ -51,6 +55,7 @@ final class VendorSettingsDtos {
 			@JsonProperty("email_locked") boolean emailLocked,
 			@JsonProperty("created_at") Instant createdAt) {}
 
+	// Data profil bisnis.
 	record BusinessProfile(
 			@JsonProperty("vendor_id") Long vendorId,
 			@JsonProperty("nama_vendor") String namaVendor,
@@ -61,8 +66,10 @@ final class VendorSettingsDtos {
 			@JsonProperty("status_aktif") boolean statusAktif,
 			@JsonProperty("created_at") Instant createdAt) {}
 
+	// Gabungan keduanya.
 	record SettingsResponse(OwnerProfile owner, BusinessProfile business) {}
 
+	// Pembantu: trim aman null, dan teks kosong menjadi null.
 	private static String trim(String value) {
 		return value == null ? null : value.trim();
 	}

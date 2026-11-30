@@ -6,22 +6,28 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.CustomerWishlistDtos.*;
 
+// Endpoint wishlist (alat favorit) customer.
 @RestController
 @RequestMapping("/api/customer/wishlist")
 class CustomerWishlistController {
     private final CustomerWishlistService service;
     private final AuthThrottle throttle=new AuthThrottle();
     CustomerWishlistController(CustomerWishlistService service) { this.service=service; }
+    // GET daftar wishlist, tanpa cache.
     @GetMapping ResponseEntity<Listing> list(HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(id(request)));
     }
+    // PUT menyimpan alat ke wishlist.
     @PutMapping("/{itemId}") ResponseEntity<Void> save(@PathVariable long itemId,HttpServletRequest request) {
         long actor=mutation(request);service.save(actor,itemId);return ResponseEntity.noContent().build();
     }
+    // DELETE menghapus alat dari wishlist.
     @DeleteMapping("/{itemId}") ResponseEntity<Void> remove(@PathVariable long itemId,HttpServletRequest request) {
         long actor=mutation(request);service.remove(actor,itemId);return ResponseEntity.noContent().build();
     }
+    // user_id dari sesi.
     private static Long id(HttpServletRequest request) { return AccountSecurityService.userId(request.getSession(false)); }
+    // Pemeriksaan sebelum mengubah data: login, header anti-CSRF, pemilik cocok, dan rate limit.
     private long mutation(HttpServletRequest request) {
         Long actor=id(request);
         if(actor==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");

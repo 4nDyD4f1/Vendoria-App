@@ -20,10 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real db_vendoria queries with fixture rows rolled back after every test. */
+// Test integrasi database untuk katalog publik.
 @SpringBootTest
 @Transactional
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
 class PublicCatalogDatabaseTest {
+    // Pengaturan properti khusus test.
     @TempDir static Path storage;
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { registry.add("app.catalog.storage-root",()->storage.toString()); }
     @Autowired DataSource source;
@@ -34,6 +36,7 @@ class PublicCatalogDatabaseTest {
     MockMvc mvc;
     String token,cityA,cityB;
     long categoryA,categoryB,vendorA,vendorB,ownerA,first,second,third;
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc=new JdbcTemplate(source); mvc=MockMvcBuilders.webAppContextSetup(context).build();
         token="PublicCatalog-"+UUID.randomUUID(); cityA="Kota A "+token; cityB="Kota B "+token;
@@ -55,6 +58,7 @@ class PublicCatalogDatabaseTest {
     long item(long vendor,long category,String name,int price,String status,int stock) {
         return jdbc.queryForObject("insert into item(vendor_id,kategori_id,nama_barang,harga_sewa_per_hari,stok_total,status,deskripsi_barang,kondisi_barang,minimal_dp) values (?,?,?,?,?,?,?,'Baik',25) returning item_id",Long.class,vendor,category,name,price,stock,status,"Deskripsi "+token);
     }
+    // Ulasan publik per vendor dengan nama disamarkan.
     @Test void reviewsArePublicPerVendorWithMaskedNames() throws Exception {
         long customer=jdbc.queryForObject("insert into pengguna(nama,email,password_hash,role) values ('Budi  Santoso',?,'fixture','customer') returning user_id",Long.class,UUID.randomUUID()+"@example.test");
         long order=jdbc.queryForObject("insert into pemesanan(user_id,vendor_id,kode_pemesanan,tanggal_mulai_sewa,tanggal_selesai_sewa,total_biaya_sewa,total_dp,status_pesanan) values (?,?,?,current_date,current_date+1,200,0,'selesai') returning order_id",
@@ -68,6 +72,7 @@ class PublicCatalogDatabaseTest {
         mvc.perform(get("/api/catalog/"+second+"/reviews")).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/catalog/0/reviews")).andExpect(status().isNotFound());
     }
+    // Tanpa login bisa membaca data nyata tanpa data pribadi pemilik.
     @Test void anonymousListingAndDetailsReadRealFieldsWithoutPrivateOwnerData() throws Exception {
         mvc.perform(get("/api/catalog").param("q",token)).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
             .andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.items.length()").value(3))
@@ -77,6 +82,7 @@ class PublicCatalogDatabaseTest {
             .andExpect(jsonPath("$.stock").value(3)).andExpect(jsonPath("$.deposit").value(25))
             .andExpect(jsonPath("$.image").value("")).andExpect(jsonPath("$.reviewCount").value(0));
     }
+    // Daftar kota dari database, tanpa duplikat dan tanpa vendor nonaktif.
     @Test void citiesComeFromDatabaseAndDeduplicateCaseWhitespaceExcludingInactiveVendors() throws Exception {
         vendor(owner("terverifikasi"),"  "+cityA.toUpperCase(Locale.ROOT).replace(" ","   ")+"  ",true,4,0,0);
         vendor(owner("terverifikasi"),"   ",true,4,0,0);
@@ -89,12 +95,14 @@ class PublicCatalogDatabaseTest {
         assertFalse(cities.contains("Hidden "+token)); assertFalse(cities.contains("Disabled "+token));
         mvc.perform(get("/api/catalog/cities")).andExpect(status().isOk());
     }
+    // Filter bisa digabung; wildcard diperlakukan harfiah.
     @Test void filtersCombineAndTreatWildcardsAsLiteralText() throws Exception {
         mvc.perform(get("/api/catalog").param("q",token).param("city",cityA.toLowerCase(Locale.ROOT)).param("category",String.valueOf(categoryA)))
             .andExpect(jsonPath("$.total").value(2));
         mvc.perform(get("/api/catalog").param("q","100% "+token)).andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].id").value(String.valueOf(first)));
         mvc.perform(get("/api/catalog").param("q",token).param("city","No Such City")).andExpect(jsonPath("$.total").value(0));
     }
+    // Urutan, paginasi, dan hitungan berasal dari database.
     @Test void sortingPaginationAndCountsAreDatabaseBacked() throws Exception {
         mvc.perform(get("/api/catalog").param("q",token).param("sort","price-low").param("size","1").param("page","2"))
             .andExpect(jsonPath("$.total").value(3)).andExpect(jsonPath("$.page").value(2)).andExpect(jsonPath("$.items[0].id").value(String.valueOf(first)));
@@ -106,6 +114,7 @@ class PublicCatalogDatabaseTest {
         assertEquals(2,listing.categories().stream().filter(c->c.id().equals(String.valueOf(categoryA))).findFirst().orElseThrow().count());
         assertEquals(vendorA,jdbc.queryForObject("select vendor_id from item where item_id=?",Long.class,Long.valueOf(listing.items().getFirst().id())));
     }
+    // Alat privat/nonaktif/arsip/habis tidak pernah muncul atau membocorkan foto.
     @Test void privateInactiveArchivedAndOutOfStockItemsNeverAppearOrExposePhotos() throws Exception {
         var hidden=new ArrayList<Long>();
         hidden.add(item(vendorA,categoryA,"Hidden "+token,50,"nonaktif",1));
@@ -121,6 +130,7 @@ class PublicCatalogDatabaseTest {
             mvc.perform(get("/api/catalog/"+id+"/photo")).andExpect(status().isNotFound());
         }
     }
+    // Foto publik mensyaratkan alat terlihat dan berkas yang dikelola.
     @Test void publicPhotoRequiresVisibleItemAndManagedFile() throws Exception {
         mvc.perform(get("/api/catalog/"+first+"/photo")).andExpect(status().isNotFound());
         String locator=photos.save(KycDocumentStoreTest.image("photo"));
@@ -132,6 +142,7 @@ class PublicCatalogDatabaseTest {
             mvc.perform(get("/api/catalog/"+first+"/photo")).andExpect(status().isNotFound());
         } finally { photos.remove(locator); }
     }
+    // Kota terdekat dibatasi jarak dan lokasi pengguna tidak disimpan.
     @Test void nearbyCityUsesDatabaseCoordinatesWithDistanceLimitAndDoesNotPersistUserLocation() throws Exception {
         mvc.perform(post("/api/catalog/nearby-city").contentType(MediaType.APPLICATION_JSON).content("{\"latitude\":0,\"longitude\":0.001}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.city").value(cityA)).andExpect(jsonPath("$.distanceKm").value(0.1));
@@ -141,6 +152,7 @@ class PublicCatalogDatabaseTest {
         mvc.perform(post("/api/catalog/nearby-city").contentType(MediaType.APPLICATION_JSON).content("{\"latitude\":0,\"longitude\":0}"))
             .andExpect(status().isNotFound());
     }
+    // Filter, koordinat, dan ID tidak valid menghasilkan error klien.
     @Test void invalidFiltersCoordinatesAndMissingRecordsReturnClientErrors() throws Exception {
         for(String[] parameter:new String[][]{{"sort","price;drop"},{"size","0"},{"size","61"},{"page","0"},{"category","oops"},{"category","9999999999999999999"},{"q","x".repeat(121)},{"city","x".repeat(101)}})
             mvc.perform(get("/api/catalog").param(parameter[0],parameter[1])).andExpect(status().isBadRequest());

@@ -5,6 +5,7 @@ import { money, shortDate } from './vendorData';
 import { useWorkspaceResource } from '../shared/workspaceResource';
 import { BackLink, EmptyState, Modal, PageHeading, Pagination, Status } from './VendorUi';
 
+// Menampilkan nilai sesuai jenis kolom.
 function Value({ field, value }) {
   if (field === 'status') return <Status>{value}</Status>;
   if (['price', 'total', 'amount', 'deposit'].includes(field)) return <span className="v-number">{money(value)}</span>;
@@ -12,6 +13,7 @@ function Value({ field, value }) {
   return value || value === 0 ? String(value) : '—';
 }
 
+// Daftar generik: pencarian, filter, urutan, halaman, pilih banyak, dan hapus.
 function RecordList({ resourceKey, records, onDelete }) {
   const { resource, base } = useWorkspaceResource(resourceKey);
   const RecordIcon = resource.icon || Package;
@@ -28,6 +30,7 @@ function RecordList({ resourceKey, records, onDelete }) {
   const deletion = useRef(false);
   const openDelete = ids => { setDeleteError(''); setDeleting(ids); };
   const closeDelete = () => { if (!deletion.current) setDeleting(null); };
+  // Hapus data yang dipilih setelah dikonfirmasi.
   const confirmDelete = async () => {
     if (deletion.current) return;
     deletion.current = true; setDeleteBusy(true); setDeleteError('');
@@ -35,6 +38,7 @@ function RecordList({ resourceKey, records, onDelete }) {
     catch (error) { setDeleteError(error.message || 'Gagal menghapus data. Coba lagi.'); }
     finally { deletion.current = false; setDeleteBusy(false); }
   };
+  // Saring, urutkan, lalu potong per halaman.
   const filtered = records.filter(record => (!keyword || Object.values(record).some(value => String(value).toLowerCase().includes(keyword.toLowerCase()))) && (!status || record.status === status) && (!category || record.category === category));
   const sorted = [...filtered].sort((a, b) => !sort.key ? 0 : sort.direction * (typeof a[sort.key] === 'number' ? a[sort.key] - b[sort.key] : String(a[sort.key] || '').localeCompare(String(b[sort.key] || ''), 'id')));
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(sorted.length / size)));
@@ -58,6 +62,7 @@ function RecordList({ resourceKey, records, onDelete }) {
   </>;
 }
 
+// Form generik tambah/ubah berdasarkan definisi field pada konfigurasi resource.
 function RecordForm({ resourceKey, record, onSave, onUpload }) {
   const { resource, base } = useWorkspaceResource(resourceKey);
   const formFields = resource.editable ? resource.fields.filter(field => resource.editable.includes(field.key)) : resource.fields; // editable: hanya kolom ini yang boleh diubah
@@ -74,6 +79,7 @@ function RecordForm({ resourceKey, record, onSave, onUpload }) {
   }, []);
   const [errors, setErrors] = useState({});
   const navigate = useNavigate();
+  // Validasi dan simpan.
   const submit = async event => {
     event.preventDefault();
     if (submitting.current) return;
@@ -111,11 +117,13 @@ function RecordForm({ resourceKey, record, onSave, onUpload }) {
     }} /></label>{resource.live && image && <button type="button" className="v-button v-button-secondary" disabled={busy} onClick={() => { setImage(''); setImageFile(null); setRemoveImage(true); }}>Hapus foto</button>}<p>{resource.imageHelp || 'JPG, PNG, atau WebP. Maksimal 5 MB.'}</p>{errors.image && <p className="v-field-error">{errors.image}</p>}</section>}<section className="v-editor-note">{resource.live ? <><h3>Tersimpan di database</h3><p>Perubahan langsung berlaku dan tidak dapat dibatalkan dengan memuat ulang halaman.</p></> : <><h3>Pratinjau frontend</h3><p>Perubahan hanya berlaku pada data contoh selama workspace ini terbuka.</p></>}</section></aside></form></>;
 }
 
+// Tampilan rincian generik.
 function RecordDetail({ resourceKey, record }) {
   const { resource, base, renderActions } = useWorkspaceResource(resourceKey);
   return <><BackLink to={base}>Kembali ke {resource.title.toLowerCase()}</BackLink><PageHeading eyebrow={record.id} title={record.name || `Detail ${resource.singular}`} description={resourceKey === 'catalog' ? record.category : undefined}>{!resource.noEdit && <Link className="v-button v-button-primary" to={`${base}/${record.id}/edit`}><Pencil size={16} />Edit {resource.singular}</Link>}{renderActions?.(resourceKey, record)}</PageHeading><div className={`v-detail-layout${resourceKey !== 'catalog' ? ' v-detail-single' : ''}`}>{resourceKey === 'catalog' && <section className="v-card v-detail-image">{record.image ? <img src={record.image} alt={record.name} /> : <Package size={64} strokeWidth={1} />}</section>}<section className="v-card v-detail-card"><div className="v-section-heading"><h2>Informasi {resource.singular}</h2><Status>{record.status}</Status></div><dl>{[...resource.fields, ...(resource.extraDetailFields || [])].filter(field => field.key !== 'status' && !field.secret).map(field => <div key={field.key}><dt>{field.label}</dt><dd><Value field={field.key} value={record[field.key]} /></dd></div>)}</dl></section></div></>;
 }
 
+// Router kecil: daftar, tambah, detail, atau edit sesuai segmen URL.
 export default function VendorResource({ resourceKey, segments, data, onSave, onDelete, onUpload }) {
   const { resource, base } = useWorkspaceResource(resourceKey);
   const records = data[resourceKey];

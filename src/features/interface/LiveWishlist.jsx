@@ -13,6 +13,7 @@ function SavedPhoto({ entry }) {
   return entry.item?.image && !failed ? <img src={apiUrl(entry.item.image)} alt={entry.name} loading="lazy" onError={() => setFailed(true)} /> : <span className="wishlist-page-placeholder"><Package size={30} /><span>{entry.available ? 'Foto belum tersedia' : 'Alat tidak tersedia'}</span></span>;
 }
 
+// Halaman wishlist dari data akun.
 export default function LiveWishlist() {
   const { user } = useAuth();
   const wishlist = useWishlist(user);
@@ -32,6 +33,7 @@ export default function LiveWishlist() {
   }, { replace: true });
   const categories = [...new Map(wishlist.items.filter(entry => entry.item).map(entry => [entry.item.categoryId, entry.item.category])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'id'));
   const available = wishlist.items.filter(entry => entry.available).length;
+  // Pencarian, kategori, urutan, dan paginasi di browser.
   const filtered = wishlist.items.filter(entry => {
     const text = `${entry.name} ${entry.item?.vendor || ''} ${entry.item?.city || ''}`.toLocaleLowerCase('id');
     return text.includes(query.trim().toLocaleLowerCase('id')) && (!category || entry.item?.categoryId === category)
@@ -45,6 +47,7 @@ export default function LiveWishlist() {
   const requested = Number(params.get('page'));
   const page = Math.min(pages, Number.isInteger(requested) && requested > 0 ? requested : 1);
   const visible = filtered.slice((page - 1) * 12, page * 12);
+  // Hapus dari wishlist.
   const remove = async entry => {
     setNotice('');
     try { await wishlist.setSaved(entry.id, false); setNotice(`${entry.name} dihapus dari wishlist.`); }

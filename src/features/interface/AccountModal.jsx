@@ -13,6 +13,7 @@ const fieldIds = {
   refund: { bank: 'account-refund-bank-select', number: '109:17232', owner: '109:17238' },
 };
 
+// Dialog tambah/ubah alamat atau rekening yang dibangun dari node desain.
 export default function AccountModal({ kind, tree, onClose, onSave, record }) {
   const context = useContext(InterfaceContext);
   const screen = screenByKey[kind === 'address' ? 'account-add-address' : 'account-add-refund'];
@@ -29,6 +30,7 @@ export default function AccountModal({ kind, tree, onClose, onSave, record }) {
   const pending = useRef(false);
   const setFields = context.setFields;
 
+  // Isi field saat dibuka, kunci fokus di dalam dialog, dan bersihkan saat ditutup.
   useLayoutEffect(() => {
     const trigger = document.activeElement;
     const previousOverflow = document.body.style.overflow;
@@ -48,6 +50,7 @@ export default function AccountModal({ kind, tree, onClose, onSave, record }) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Kumpulkan nilai field lalu simpan; error per field ditampilkan.
   const submit = async () => {
     if (pending.current) return;
     const value = field => context.fields[key(field)];
@@ -63,6 +66,7 @@ export default function AccountModal({ kind, tree, onClose, onSave, record }) {
     }
   };
 
+  // Context khusus agar renderer desain memakai nilai dan aksi dialog ini.
   const modalContext = {
     ...context,
     screen,

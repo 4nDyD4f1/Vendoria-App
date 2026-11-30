@@ -21,7 +21,9 @@ import com.vendoria.backend.auth.VendorHandoversDtos.*;
 /** Orders are authoritative; cek_barang stores one private photo + condition note per row, four per item/phase. */
 @Service
 class VendorHandoversService {
+    // Status pesanan yang bisa dipakai sebagai filter di halaman serah terima.
     private static final Set<String> FILTERS = Set.of("semua", "dikonfirmasi", "berjalan", "dikembalikan", "selesai");
+    // Query ringkasan: pesanan, nama customer, jumlah alat, jumlah foto per tahap, klaim, pelunasan, dan laporan.
     private static final String SELECT = """
         select p.order_id,p.kode_pemesanan,c.nama as customer,p.tanggal_mulai_sewa,p.tanggal_selesai_sewa,
           p.lokasi_acara,p.status_pesanan,
@@ -41,9 +43,11 @@ class VendorHandoversService {
         this.jdbc = jdbc; this.orders = orders; this.photos = photos; this.policy = policy;
     }
 
+    // Daftar pesanan milik vendor untuk halaman serah terima.
     @Transactional(readOnly=true)
     Listing list(Long actorId, String status, String query, int page, int size) {
         VendorBusinessPolicy.requireReady(jdbc, actorId, false);
+        // Validasi filter dan halaman.
         if (!FILTERS.contains(status) || page < 1 || page > 1000000 || size < 1 || size > 100 || query.length() > 120)
             throw bad("Filter atau halaman tidak valid");
         var vendors = jdbc.query("select vendor_id,nama_vendor,status_aktif from vendor where user_id=?",
@@ -53,6 +57,7 @@ class VendorHandoversService {
         List<Object> args = new ArrayList<>(); args.add(Long.valueOf(vendor.id()));
         String where = "where p.vendor_id=? and p.status_pesanan in ('dikonfirmasi','berjalan','dikembalikan','selesai') ";
         if (!"semua".equals(status)) { where += "and p.status_pesanan=? "; args.add(status); }
+        // Pencarian dengan wildcard LIKE yang di-escape.
         if (!query.isBlank()) {
             String term = "%" + query.trim().toLowerCase(java.util.Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
             where += """
@@ -64,6 +69,7 @@ class VendorHandoversService {
         }
         long total = jdbc.queryForObject("select count(*) from pemesanan p join pengguna c on c.user_id=p.user_id " + where, Long.class, args.toArray());
         args.add(size); args.add((page - 1) * size);
+        // Urutan prioritas: perlu diperiksa dulu, lalu siap diserahkan, berjalan, selesai.
         var items = jdbc.query(SELECT + where + """
             order by case p.status_pesanan when 'dikembalikan' then 0 when 'dikonfirmasi' then 1 when 'berjalan' then 2 else 3 end,
             p.tanggal_mulai_sewa,p.order_id desc limit ? offset ?
@@ -71,6 +77,7 @@ class VendorHandoversService {
         return new Listing(vendor, items, total, page, size);
     }
 
+    // Detail untuk vendor pemilik pesanan.
     @Transactional(readOnly=true)
     Detail get(Long actorId, long orderId) {
         owner(actorId, orderId, false);
@@ -84,6 +91,7 @@ class VendorHandoversService {
         return detail(orderId);
     }
 
+    // Mengirim berkas foto bukti setelah memastikan hak akses.
     @Transactional(readOnly=true)
     byte[] photo(Long actorId, long orderId, long evidenceId) {
         reader(actorId, orderId);
@@ -92,21 +100,28 @@ class VendorHandoversService {
         return photos.read(locators.getFirst());
     }
 
+    // Mengunggah satu foto bukti kondisi.
     @Transactional
     Detail upload(Long actorId, long orderId, Upload input, MultipartFile file) {
+        // Kunci pesanan dan pastikan status belum berubah.
         String status = owner(actorId, orderId, true);
         expected(status, input.expectedStatus());
+        // Tiap tahap hanya bisa diisi pada status tertentu; serah terima harus sudah lunas.
         if (!HandoverEvidencePolicy.editable(input.type(), status)) throw conflict("Bukti tahap ini sudah dikunci atau belum dapat diunggah");
         if ("serah_terima".equals(input.type())) OrderMoney.requireSettled(jdbc, orderId);
+        // Alat harus bagian dari pesanan ini.
         if (!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from detail_item where order_id=? and item_id=?)", Boolean.class, orderId, input.itemId())))
             throw bad("Alat tidak termasuk pesanan ini");
+        // Maksimal 4 foto per alat per tahap.
         var existing = jdbc.queryForList("select foto_kondisi from cek_barang where order_id=? and item_id=? and tipe_inspeksi=?", String.class, orderId, input.itemId(), input.type());
         if (existing.size() >= HandoverEvidencePolicy.PHOTOS_PER_ITEM) throw conflict("Sudah ada 4 foto untuk alat dan tahap ini. Hapus foto draft yang ingin diganti");
+        // Foto dinormalkan (di-encode ulang) lalu dicek agar tidak ada duplikat.
         byte[] normalized = photos.normalize(file);
         for (String locator : existing) {
             if (photos.available(locator) && Arrays.equals(normalized, photos.read(locator)))
                 throw conflict("Foto yang sama sudah diunggah. Gunakan sudut foto yang berbeda");
         }
+        // Simpan berkas, kemudian catat di database.
         String locator = photos.save(normalized);
         // If any SQL/write/commit fails, remove the newly written file, including outer transaction rollbacks.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -119,6 +134,7 @@ class VendorHandoversService {
         return detail(orderId);
     }
 
+    // Menghapus foto draft.
     @Transactional
     Detail deleteEvidence(Long actorId, long orderId, long evidenceId, String expectedStatus) {
         String status = owner(actorId, orderId, true);
@@ -126,9 +142,11 @@ class VendorHandoversService {
         var evidence = jdbc.queryForList("select tipe_inspeksi,foto_kondisi from cek_barang where cek_barang_id=? and order_id=?", evidenceId, orderId);
         if (evidence.isEmpty()) throw missing();
         var row = evidence.getFirst();
+        // Bukti pada pesanan yang pernah diklaim tidak boleh dihapus (barang bukti).
         if (hasClaims(orderId)) throw conflict("Bukti pesanan dengan riwayat klaim dilindungi dan tidak dapat dihapus");
         if (!HandoverEvidencePolicy.editable((String) row.get("tipe_inspeksi"), status)) throw conflict("Bukti yang sudah dikonfirmasi tidak dapat dihapus");
         jdbc.update("delete from cek_barang where cek_barang_id=? and order_id=?", evidenceId, orderId);
+        // Berkas dihapus hanya setelah penghapusan baris berhasil di-commit.
         String locator = (String) row.get("foto_kondisi");
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() { clean(locator); }
@@ -138,6 +156,7 @@ class VendorHandoversService {
 
     /** Laporan kerusakan: admin yang memutuskan apakah deposit jaminan hangus untuk vendor. */
     @Transactional
+    // Hanya saat tahap pemeriksaan, satu kali, dan bila ada deposit yang bisa ditahan.
     Detail reportDamage(Long actorId, long orderId, Damage input) {
         String status = owner(actorId, orderId, true);
         if (!"dikembalikan".equals(status)) throw conflict("Kerusakan hanya dapat dilaporkan saat memeriksa pengembalian");
@@ -149,14 +168,17 @@ class VendorHandoversService {
         return detail(orderId);
     }
 
+    // Nilai deposit yang masih ditahan.
     private BigDecimal heldDeposit(long orderId) {
         return jdbc.queryForObject("select " + OrderMoney.HELD_DEPOSIT + " from pemesanan p where p.order_id=?", BigDecimal.class, orderId);
     }
 
     @Transactional
+    // Konfirmasi tahap serah terima.
     Detail action(Long actorId, long orderId, Action input) {
         String status = owner(actorId, orderId, true);
         expected(status, input.expectedStatus());
+        // Tiap aksi hanya sah pada satu status tertentu.
         String required = switch (input.action()) {
             case "handover" -> "dikonfirmasi";
             case "receive" -> "berjalan";
@@ -164,7 +186,9 @@ class VendorHandoversService {
             default -> throw bad("Aksi tidak valid");
         };
         if (!required.equals(status)) throw conflict("Aksi tidak sesuai tahap pesanan saat ini");
+        // Checkbox pemeriksaan wajib dicentang.
         if (!Boolean.TRUE.equals(input.confirmed())) throw bad("Konfirmasi pemeriksaan wajib dicentang");
+        // Catatan baku per aksi, ditambah catatan vendor bila ada.
         String prefix = switch (input.action()) {
             case "handover" -> "Serah terima: alat dan bukti kondisi awal diperiksa vendor.";
             case "receive" -> "Pengembalian: alat dan bukti kondisi akhir diterima vendor.";
@@ -176,6 +200,7 @@ class VendorHandoversService {
         return detail(orderId);
     }
 
+    // Merakit detail: ringkasan, alat, foto bukti, riwayat, dan status klaim.
     private Detail detail(long orderId) {
         Summary order = jdbc.queryForObject(SELECT + "where p.order_id=?", VendorHandoversService::summary, orderId);
         var items = jdbc.query("""
@@ -186,6 +211,7 @@ class VendorHandoversService {
             select b.*,u.nama as examiner from cek_barang b left join pengguna u on u.user_id=b.diperiksa_oleh
             where b.order_id=? order by b.cek_barang_id
             """, (rs, n) -> {
+                // Tiap bukti diberi URL foto hanya bila berkasnya masih ada.
                 boolean available = photos.available(rs.getString("foto_kondisi"));
                 long id = rs.getLong("cek_barang_id");
                 return new Evidence(id, rs.getLong("item_id"), rs.getString("tipe_inspeksi"), rs.getString("catatan_kondisi"),
@@ -201,11 +227,13 @@ class VendorHandoversService {
             heldDeposit(orderId), jdbc.queryForList("select status from klaim where order_id=? and jenis='kerusakan' order by diajukan_pada desc,klaim_id desc limit 1", String.class, orderId).stream().findFirst().orElse(null));
     }
 
+    // Apakah pesanan pernah punya klaim.
     private boolean hasClaims(long orderId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from klaim where order_id=?)", Boolean.class, orderId));
     }
 
     /** Same lock order as VendorOrdersService: user -> order. Serializes uploads, deletes and finalization. */
+    // Memastikan vendor pemilik pesanan; mengembalikan status saat ini.
     private String owner(Long actorId, long orderId, boolean lock) {
         VendorBusinessPolicy.requireReady(jdbc, actorId, lock);
         var statuses = jdbc.queryForList("""
@@ -216,6 +244,7 @@ class VendorHandoversService {
         return statuses.getFirst();
     }
 
+    // Hak baca: customer pemilik, vendor pemilik, atau admin aktif.
     private void reader(Long actorId, long orderId) {
         if (actorId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
         var users = jdbc.queryForList("select role,status_akun from pengguna where user_id=?", actorId);
@@ -223,6 +252,7 @@ class VendorHandoversService {
         var user = users.getFirst();
         if (!Pengguna.AKTIF.equals(user.get("status_akun"))) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun tidak aktif");
         if ("vendor".equals(user.get("role"))) VendorBusinessPolicy.requireReady(jdbc, actorId, false);
+        // Satu query memeriksa kecocokan peran dengan kepemilikan.
         boolean access = Boolean.TRUE.equals(jdbc.queryForObject("""
             select exists(select 1 from pemesanan p join vendor v on v.vendor_id=p.vendor_id where p.order_id=? and
               ((?='customer' and p.user_id=?) or (?='vendor' and v.user_id=?) or ?='admin'))
@@ -230,19 +260,23 @@ class VendorHandoversService {
         if (!access) throw missing();
     }
 
+    // Hapus berkas; kegagalan hanya dicatat agar tidak menggagalkan request.
     private void clean(String locator) {
         try { photos.remove(locator); }
         catch (RuntimeException ex) { LoggerFactory.getLogger(VendorHandoversService.class).warn("Pembersihan file bukti belum berhasil; perlu rekonsiliasi penyimpanan"); }
     }
+    // Mengubah baris menjadi Summary.
     private static Summary summary(ResultSet rs, int n) throws SQLException {
         return new Summary(rs.getLong("order_id"), rs.getString("kode_pemesanan"), rs.getString("customer"),
             rs.getDate("tanggal_mulai_sewa").toLocalDate(), rs.getDate("tanggal_selesai_sewa").toLocalDate(), rs.getString("lokasi_acara"),
             rs.getString("status_pesanan"), rs.getInt("items_count"), rs.getInt("handover_photos"), rs.getInt("return_photos"), rs.getBoolean("has_open_claim"),
             rs.getBoolean("awaiting_settlement"), rs.getBoolean("report_open"));
     }
+    // Menolak bila status berubah sejak halaman dimuat.
     private static void expected(String status, String expected) {
         if (!status.equals(expected)) throw conflict("Status pesanan sudah berubah. Muat ulang sebelum melanjutkan");
     }
+    // Pembantu pembuatan error.
     private static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
     private static ResponseStatusException conflict(String message) { return new ResponseStatusException(HttpStatus.CONFLICT, message); }
     private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Pesanan atau bukti tidak ditemukan"); }

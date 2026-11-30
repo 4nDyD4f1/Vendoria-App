@@ -22,20 +22,25 @@ const GOOGLE_ERRORS = {
   akun_google_berbeda: 'Email ini sudah tertaut ke akun Google yang lain.',
 };
 
+// Halaman masuk: email + kata sandi atau akun Google.
 const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  // Catatan: nilai "Ingat saya" disimpan di sini tetapi tidak dikirim ke server.
   const [rememberMe, setRememberMe] = useState(false);
   const [activeTab, setActiveTab] = useState('masuk');
+  // touched: pesan "wajib diisi" baru muncul setelah field disentuh.
   const [touched, setTouched] = useState({ email: false, password: false });
   const [searchParams] = useSearchParams();
+  // Pesan awal diambil dari ?error=... bila kembali dari login Google yang gagal.
   const [error, setError] = useState(() => GOOGLE_ERRORS[searchParams.get('error')] ?? '');
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
   const notice = useLocation().state?.message; // mis. dari halaman reset password
 
+  // Kirim form: validasi kosong, login, lalu arahkan sesuai 2FA atau peran.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched({ email: true, password: true });
@@ -54,10 +59,12 @@ const LoginPage = () => {
 
   return (
     <AuthLayout variant="login" badgeText="Vendoria Secure" heading="Platform sewa alat event paling aman untuk acaramu.">
+      {/* Isi kartu: judul, form, tombol Google, dan tautan daftar. */}
       <div className="auth-content">
         {/* <nav className="auth-tabs" aria-label="Akses akun"><a href="/login" aria-current="page">Masuk</a><a href="/register">Daftar Akun</a></nav> */}
         <div className="auth-heading"><p className="auth-eyebrow">SELAMAT DATANG KEMBALI</p><h2>Masuk ke Vendoria</h2><p>Masukkan email dan kata sandi akunmu yang sudah terdaftar.</p></div>
         {notice && <p role="status" className="auth-notice">{notice}</p>}
+        {/* Form login. */}
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="auth-field">
             <label htmlFor="login-email">Email</label>
@@ -73,6 +80,7 @@ const LoginPage = () => {
             {touched.password && !password && <p id="login-password-error" className="auth-error">Kata sandi wajib diisi</p>}
           </div>
           <label className="auth-check"><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} /><span>Ingat saya di perangkat ini</span></label>
+          {/* Pesan gagal dari server. */}
           {error && <p role="alert" className="auth-alert">{error}</p>}
           <button type="submit" disabled={submitting} className="auth-submit">{submitting ? 'Memproses...' : 'Masuk Sekarang'}<ArrowRight size={18} /></button>
         </form>

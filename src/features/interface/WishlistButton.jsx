@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Heart } from 'lucide-react';
 import './wishlist.css';
 
+// Tombol hati; tampilannya mengikuti status tersimpan.
 export default function WishlistButton({ active, item, buttonProps, overlay = false }) {
   const [animation, setAnimation] = useState(null);
   const label = `${active ? 'Hapus' : 'Simpan'} ${item?.title || 'alat'} ${active ? 'dari' : 'ke'} wishlist`;

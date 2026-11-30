@@ -11,8 +11,10 @@ import org.springframework.web.server.ResponseStatusException;
 final class OrderMoney {
     private OrderMoney() {}
 
+    // SQL: true bila total pelunasan terverifikasi sudah menutup biaya sewa.
     static final String SETTLED = "((select coalesce(sum(sp.jumlah),0) from pembayaran sp where sp.order_id=p.order_id"
         + " and sp.jenis='pelunasan' and sp.status='terverifikasi')>=p.total_biaya_sewa)";
+    // SQL: pesanan sudah dikonfirmasi tetapi sewanya belum lunas.
     static final String AWAITING = "(p.status_pesanan='dikonfirmasi' and not " + SETTLED + ")";
     /** Deposit terverifikasi yang masih ditahan (belum dicatat untuk dikembalikan). */
     static final String HELD_DEPOSIT = "(select coalesce(sum(hd.jumlah),0) from pembayaran hd where hd.order_id=p.order_id"
@@ -27,14 +29,17 @@ final class OrderMoney {
         + " and (op.status in ('diajukan','ditinjau') or (op.jenis='tidak_sesuai' and op.status='disetujui' and op.barang_kembali_pada is null)))";
 
     /** 'Rp 1.500.000' dari ekspresi numerik. */
+    // Memformat angka menjadi teks rupiah di sisi SQL (pemisah ribuan titik).
     static String rupiah(String expression) {
         return "'Rp '||replace(to_char(" + expression + ",'FM999,999,999,999,990'),',','.')";
     }
 
+    // Apakah pesanan masih menunggu pelunasan.
     static boolean awaitingSettlement(JdbcTemplate jdbc, long orderId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("select " + AWAITING + " from pemesanan p where p.order_id=?", Boolean.class, orderId));
     }
 
+    // Menolak (409) aksi penyerahan bila belum lunas.
     static void requireSettled(JdbcTemplate jdbc, long orderId) {
         if (awaitingSettlement(jdbc, orderId)) throw new ResponseStatusException(HttpStatus.CONFLICT,
             "Menunggu pelunasan dari customer. Alat baru boleh diserahkan setelah sewa dibayar penuh");

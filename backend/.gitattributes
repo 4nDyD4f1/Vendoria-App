@@ -1,2 +1,3 @@
+# mvnw harus berakhiran baris LF (dijalankan di Linux); skrip .cmd memakai CRLF (Windows).
 /mvnw text eol=lf
 *.cmd text eol=crlf

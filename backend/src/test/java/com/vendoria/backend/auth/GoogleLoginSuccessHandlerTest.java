@@ -26,6 +26,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import com.vendoria.backend.auth.GoogleUserService.GoogleLoginException;
 
 // Memastikan login Google "menjembatani" ke sesi yang sama dengan login password.
+// Unit test penanganan login Google berhasil.
 class GoogleLoginSuccessHandlerTest {
 
 	private final GoogleUserService users = mock(GoogleUserService.class);
@@ -39,6 +40,7 @@ class GoogleLoginSuccessHandlerTest {
 		return new OAuth2AuthenticationToken(user, user.getAuthorities(), "google");
 	}
 
+	// Sukses: sesi hanya berisi data login aplikasi lalu redirect.
 	@Test
 	void sukses_sesiBerisiUserIdSajaLaluRedirectKeBeranda() throws Exception {
 		Pengguna p = mock(Pengguna.class);
@@ -60,6 +62,7 @@ class GoogleLoginSuccessHandlerTest {
 		assertEquals("http://localhost:5173/", res.getRedirectedUrl());
 	}
 
+	// Akun 2FA diarahkan ke halaman OTP tanpa sesi login.
 	@Test
 	void akunDenganTwoFactorDiarahkanKeOtpTanpaSesiLogin() throws Exception {
 		Pengguna p = mock(Pengguna.class);
@@ -74,6 +77,7 @@ class GoogleLoginSuccessHandlerTest {
 		assertEquals("http://localhost:5173/two-factor-verification", response.getRedirectedUrl());
 	}
 
+	// Gagal yang dikenali: sesi dihapus, kembali ke login dengan kode error.
 	@Test
 	void gagalDiketahui_sesiDihapusDanKembaliKeLoginDenganKode() throws Exception {
 		when(users.findOrCreate(any(), any(), anyBoolean(), any())).thenThrow(new GoogleLoginException("akun_google_berbeda"));
@@ -87,6 +91,7 @@ class GoogleLoginSuccessHandlerTest {
 		assertTrue(session.isInvalid());
 	}
 
+	// Gagal tak terduga: kembali ke login tanpa membocorkan detail.
 	@Test
 	void gagalTakTerduga_kembaliKeLoginTanpaMembocorkanDetail() throws Exception {
 		when(users.findOrCreate(eq("S1"), any(), anyBoolean(), any())).thenThrow(new IllegalStateException("db mati"));

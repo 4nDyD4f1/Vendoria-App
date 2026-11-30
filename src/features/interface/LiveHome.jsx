@@ -11,6 +11,7 @@ import './home-pages.css';
 import Skeleton from '../../components/Skeleton';
 
 // The homepage is the Figma design, with "Katalog pilihan" from the database and the article cards linking to real posts.
+// Beranda: desain Figma dengan katalog pilihan dari database dan artikel.
 export default function LiveHome({ loadDesign }) {
   const parent = useContext(InterfaceContext);
   const tree = use(loadDesign('84:3400'));
@@ -20,6 +21,7 @@ export default function LiveHome({ loadDesign }) {
   const requestKey = `${category}:${retry}`;
   const loading = response.key !== requestKey;
 
+  // Muat alat pilihan.
   useEffect(() => {
     let active = true;
     api(`/api/catalog?${new URLSearchParams({ category, sort: 'popular', size: '4' })}`)
@@ -29,6 +31,7 @@ export default function LiveHome({ loadDesign }) {
   }, [category, requestKey]);
 
   const chips = [{ id: '', name: 'Semua' }, ...response.categories.filter(item => Number(item.count) > 0)];
+  // Sisipkan data nyata pada node yang sesuai.
   const renderNode = node => {
     if (node.id === '84:3784') return <div key={node.id} className="home-chips" role="group" aria-label="Filter kategori">
       {chips.map(item => <button type="button" key={item.id} aria-pressed={category === String(item.id)} onClick={() => setCategory(String(item.id))}>{item.name}</button>)}

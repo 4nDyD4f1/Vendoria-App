@@ -2,11 +2,13 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 
 // Footer gelap dari desain Figma (node 89:395), dipakai workspace admin.
+// Kolom tautan footer: [judul, daftar [label, tujuan]].
 const columns = [
   ['Pengelolaan', [['Verifikasi KYC', '/admin/kyc'], ['Kelola Klaim', '/admin/klaim'], ['Kelola Katalog', '/admin/katalog'], ['Laporan Transaksi', '/admin/laporan'], ['Pencairan Dana', '/admin/laporan/pencairan']]],
   ['Workspace Admin', [['Pengguna Customer', '/admin/pengguna/pengguna'], ['Pengguna Vendor', '/admin/pengguna/vendor'], ['Administrator', '/admin/pengguna/admin'], ['Kategori Alat', '/admin/kategori'], ['Pencarian', '/admin/pencarian']]],
 ];
 
+// Footer area kerja admin.
 export default function WorkspaceFooter() {
   return <footer className="w-footer">
     <div className="w-footer-grid">

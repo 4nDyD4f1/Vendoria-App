@@ -1,5 +1,6 @@
 import { api } from '../../api';
 
+// Label status, bank yang didukung, serta API rekening dan pencairan dana.
 export const payoutLabels = { menunggu: 'Menunggu', diproses: 'Diproses', berhasil: 'Selesai', gagal: 'Gagal', dibatalkan: 'Dibatalkan' };
 export const payoutBanks = ['BCA', 'Mandiri', 'BRI', 'BNI'];
 

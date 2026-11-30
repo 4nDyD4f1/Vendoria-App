@@ -11,13 +11,16 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+// DTO pesanan vendor; @JsonProperty memberi nama snake_case pada JSON.
 final class VendorOrdersDtos {
 	private VendorOrdersDtos() {}
 
+	// Body membuat profil vendor.
 	record Setup(@NotBlank @Size(max = 150) String name) {
 		Setup { name = name == null ? null : name.trim(); }
 	}
 
+	// Body aksi pesanan; expectedStatus dipakai mendeteksi perubahan bersamaan.
 	record ActionRequest(
 			@NotBlank @Pattern(regexp = "proses|batalkan", message = "Aksi tidak valid") String action,
 			@Size(max = 1000, message = "Catatan maksimal 1000 karakter") String catatan,
@@ -28,8 +31,10 @@ final class VendorOrdersDtos {
 		}
 	}
 
+	// Identitas singkat vendor.
 	record VendorInfo(String id, String name, boolean active) {}
 
+	// Ringkasan pesanan beserta aksi yang sedang diizinkan.
 	record Summary(
 			@JsonProperty("order_id") Long orderId,
 			@JsonProperty("kode_pemesanan") String kodePemesanan,
@@ -53,6 +58,7 @@ final class VendorOrdersDtos {
 			@JsonProperty("awaiting_settlement") boolean awaitingSettlement,
 			@JsonProperty("report_open") boolean reportOpen) {}
 
+	// Daftar berhalaman dengan hitungan per status.
 	record Listing(
 			VendorInfo vendor,
 			List<Summary> items,
@@ -61,6 +67,7 @@ final class VendorOrdersDtos {
 			int size,
 			Map<String, Long> counts) {}
 
+	// Rincian alat pada pesanan.
 	record OrderItem(
 			@JsonProperty("order_detail_id") Long orderDetailId,
 			@JsonProperty("item_id") Long itemId,
@@ -70,6 +77,7 @@ final class VendorOrdersDtos {
 			@JsonProperty("harga_saat_sewa") BigDecimal hargaSaatSewa,
 			BigDecimal subtotal) {}
 
+	// Satu catatan pembayaran.
 	record PaymentRecord(
 			@JsonProperty("pembayaran_id") Long pembayaranId,
 			String jenis,
@@ -80,6 +88,7 @@ final class VendorOrdersDtos {
 			@JsonProperty("diverifikasi_pada") Instant diverifikasiPada,
 			@JsonProperty("dibuat_pada") Instant dibuatPada) {}
 
+	// Satu klaim.
 	record ClaimRecord(
 			@JsonProperty("klaim_id") Long klaimId,
 			String alasan,
@@ -87,6 +96,7 @@ final class VendorOrdersDtos {
 			@JsonProperty("diajukan_pada") Instant diajukanPada,
 			@JsonProperty("diputuskan_pada") Instant diputuskanPada) {}
 
+	// Satu entri riwayat status.
 	record StatusHistory(
 			@JsonProperty("riwayat_id") Long riwayatId,
 			@JsonProperty("status_sebelumnya") String statusSebelumnya,
@@ -95,6 +105,7 @@ final class VendorOrdersDtos {
 			String catatan,
 			@JsonProperty("diubah_pada") Instant diubahPada) {}
 
+	// Detail lengkap pesanan.
 	record Detail(
 			Summary order,
 			@JsonProperty("customer_verification") String customerVerification,

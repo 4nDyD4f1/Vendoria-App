@@ -8,9 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+// Test penyimpanan foto serah terima.
 class HandoverPhotoStoreTest {
     private final InMemoryBlobStore blobs = new InMemoryBlobStore();
 
+    // Hanya PNG hasil normalisasi yang disimpan dan tetap terbaca.
     @Test void storesOnlyNormalizedPngAndCanReadAfterRestart() throws Exception {
         var store = new HandoverPhotoStore(blobs);
         String locator = store.save(store.normalize(VendorHandoversDatabaseTest.image(1)));
@@ -20,6 +22,7 @@ class HandoverPhotoStoreTest {
         store.remove(locator); assertFalse(store.available(locator));
     }
 
+    // Menolak berkas aktif/samaran/kosong/terlalu besar/format asing.
     @Test void rejectsActiveDisguisedUnsupportedEmptyAndOversizeFiles() throws Exception {
         var store = new HandoverPhotoStore(blobs);
         for (var file : new MockMultipartFile[] {
@@ -31,6 +34,7 @@ class HandoverPhotoStoreTest {
         assertTrue(blobs.blobs.isEmpty());
     }
 
+    // Tidak pernah membaca atau menghapus path dan URL dari pemanggil.
     @Test void neverReadsOrDeletesCallerPathsOrRemoteUrls() throws Exception {
         var store = new HandoverPhotoStore(blobs);
         blobs.put(BlobStore.Kind.HANDOVER, "outside", "outside".getBytes(StandardCharsets.UTF_8));

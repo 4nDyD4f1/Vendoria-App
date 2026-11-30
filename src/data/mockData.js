@@ -1,5 +1,6 @@
 // Mock data for Vendoria - Indonesian Event Equipment Rental Marketplace
 
+// Daftar kategori contoh.
 export const categories = [
   { id: "semua", name: "Semua (24)", count: 24 },
   { id: "tenda", name: "Tenda & kanopi (6)", count: 6 },
@@ -10,6 +11,7 @@ export const categories = [
   { id: "panggung", name: "Panggung (3)", count: 3 },
 ];
 
+// Produk contoh; dipakai catalogProducts.js dan wishlistData.js.
 export const products = [
   {
     id: 1,
@@ -193,6 +195,7 @@ export const products = [
   }
 ];
 
+// Artikel contoh lama; halaman blog memakai data/blogPosts.js.
 export const blogPosts = [
   {
     id: 1,
@@ -217,6 +220,7 @@ export const blogPosts = [
   },
 ];
 
+// Vendor contoh untuk halaman direktori vendor.
 export const vendors = [
   {
     id: 1,

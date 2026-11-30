@@ -13,6 +13,7 @@ import com.vendoria.backend.auth.EmailOtpService.Purpose;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
+// Keamanan akun: ganti/buat kata sandi, 2FA lewat email, dan pembuatan sesi login.
 @Service
 class AccountSecurityService {
 	private final PenggunaRepository repo;
@@ -26,14 +27,18 @@ class AccountSecurityService {
 		this.throttle = throttle;
 	}
 
+	// Status keamanan akun yang sedang login.
 	SecurityResponse get(HttpSession session) { return SecurityResponse.from(current(userId(session))); }
 
+	// Ganti kata sandi. Balikan bisa SecurityResponse (langsung berubah) atau OtpResponse (perlu verifikasi email).
 	Object password(HttpSession session, PasswordRequest req) {
 		Pengguna user = current(userId(session));
+		// Validasi konfirmasi dan batas 72 byte (batas BCrypt dihitung byte, bukan karakter).
 		if (!req.password().equals(req.confirmPassword()))
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Konfirmasi password tidak sama");
 		if (req.password().getBytes(StandardCharsets.UTF_8).length > 72)
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password maksimal 72 byte");
+		// Sudah punya kata sandi: wajib membuktikan kata sandi lama, dengan pembatas percobaan.
 		if (Boolean.TRUE.equals(user.getPasswordDibuat())) {
 			throttle.checkAccount(user.getEmail());
 			if (req.currentPassword() == null || !encoder.matches(req.currentPassword(), user.getPasswordHash())) {
@@ -48,6 +53,7 @@ class AccountSecurityService {
 		return otps.start(session, user, Purpose.PASSWORD, encoder.encode(req.password()));
 	}
 
+	// Menyalakan/mematikan 2FA: selalu dikonfirmasi lewat OTP dulu.
 	OtpResponse configure(HttpSession session, boolean enabled) {
 		Pengguna user = current(userId(session));
 		if (user.isTwoFactorEmail() == enabled)
@@ -55,10 +61,12 @@ class AccountSecurityService {
 		return otps.start(session, user, enabled ? Purpose.ENABLE : Purpose.DISABLE, null);
 	}
 
+	// Dipanggil setelah identitas terbukti (kata sandi atau Google). Sesi lama dibuang untuk mencegah session fixation.
 	Object startLogin(Long id, HttpServletRequest request) {
 		Pengguna user = current(id);
 		HttpSession old = request.getSession(false);
 		if (old != null) old.invalidate();
+		// 2FA aktif: buat sesi sementara 10 menit yang belum berisi user_id, lalu kirim OTP.
 		if (user.isTwoFactorEmail()) {
 			HttpSession pending = request.getSession(true);
 			pending.setMaxInactiveInterval(600);
@@ -67,14 +75,18 @@ class AccountSecurityService {
 		return establishSession(user, request);
 	}
 
+	// Memeriksa OTP lalu menjalankan aksi sesuai tujuannya.
 	VerifiedResponse verify(HttpServletRequest request, String code) {
 		HttpSession session = request.getSession(false);
 		var challenge = otps.verify(session, code);
 		Pengguna user = current(challenge.userId());
+		// Email/kata sandi berubah sejak OTP dikirim -> OTP dianggap tidak berlaku.
 		if (!Objects.equals(EmailOtpService.fingerprint(user), challenge.fingerprint())) throw EmailOtpService.invalid();
+		// Tujuan LOGIN: sekarang barulah sesi penuh dibuat.
 		if (challenge.purpose() == Purpose.LOGIN) {
 			return new VerifiedResponse(establishSession(user, request), destination(user.getRole()));
 		}
+		// Tujuan lain wajib datang dari sesi milik user yang sama.
 		if (!Objects.equals(userId(session), user.getUserId())) throw EmailOtpService.invalid();
 		if (challenge.purpose() == Purpose.PASSWORD) changePassword(session, user, challenge.newPasswordHash());
 		else if (repo.updateTwoFactor(user.getUserId(), user.getPasswordHash(), AuthService.normalize(user.getEmail()),
@@ -82,6 +94,7 @@ class AccountSecurityService {
 		return new VerifiedResponse(null, "vendor".equals(user.getRole()) ? "/vendor/keamanan" : "/akun/keamanan");
 	}
 
+	// Membuat sesi login penuh yang berlaku 30 hari.
 	private AuthDtos.UserResponse establishSession(Pengguna user, HttpServletRequest request) {
 		HttpSession old = request.getSession(false);
 		if (old != null) old.invalidate();
@@ -92,11 +105,13 @@ class AccountSecurityService {
 		return AuthDtos.UserResponse.from(user).withLoginEvent(AuthController.loginEvent(session));
 	}
 
+	// Menyimpan hash baru; gagal bila kata sandi sudah diubah proses lain lebih dulu.
 	private void changePassword(HttpSession session, Pengguna user, String hash) {
 		if (repo.changeOwnPassword(user.getUserId(), user.getPasswordHash(), hash) != 1) throw EmailOtpService.invalid();
 		SessionPasswordGuard.stamp(session, hash); // sesi yang mengganti password tetap masuk
 	}
 
+	// Mengambil akun yang sedang bertindak: harus login, ada, dan aktif.
 	private Pengguna current(Long id) {
 		if (id == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
 		Pengguna user = repo.findById(id).orElseThrow(EmailOtpService::invalid);
@@ -105,9 +120,11 @@ class AccountSecurityService {
 		return user;
 	}
 
+	// user_id dari sesi, atau null bila belum login.
 	static Long userId(HttpSession session) {
 		return session != null && session.getAttribute(AuthController.SESSION_USER_ID) instanceof Long id ? id : null;
 	}
+	// Halaman tujuan setelah login berdasarkan peran.
 	static String destination(String role) {
 		return "admin".equals(role) ? "/admin" : "vendor".equals(role) ? "/vendor/dashboard" : "/";
 	}

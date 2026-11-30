@@ -14,12 +14,14 @@ import Skeleton from '../../components/Skeleton';
 const sortLabels = { popular: 'Paling populer', 'price-low': 'Harga terendah', 'price-high': 'Harga tertinggi', rating: 'Rating tertinggi' };
 const empty = { items: [], cities: [], categories: [], total: 0, available: 0, page: 1, size: 12 };
 
+// Katalog dari database, dengan tampilan mengikuti desain Figma.
 export default function LiveCatalog({ loadDesign }) {
   const parent = useContext(InterfaceContext);
   const wishlist = useWishlist(parent.user);
   const cart = useCart(parent.user);
   const tree = use(loadDesign('84:4705'));
   const [params, setParams] = useSearchParams();
+  // Filter disimpan di URL sehingga bisa dibagikan dan tombol kembali bekerja.
   const q = params.get('q') || '';
   const city = params.get('city') || '';
   const category = params.get('category') || '';
@@ -41,6 +43,7 @@ export default function LiveCatalog({ loadDesign }) {
   const mounted = useRef(true);
   const locationAttempt = useRef(0);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // Muat data setiap filter berubah.
   useEffect(() => {
     const request = new AbortController();
     const query = new URLSearchParams({ q, city, category, sort, page, size: '12' });
@@ -50,6 +53,7 @@ export default function LiveCatalog({ loadDesign }) {
     return () => request.abort();
   }, [q, city, category, sort, page, requestKey]);
 
+  // Ubah filter; halaman kembali ke 1 kecuali diminta lain.
   const update = (changes, resetPage = true) => {
     setParams(previous => {
       const next = new URLSearchParams(previous);
@@ -66,6 +70,7 @@ export default function LiveCatalog({ loadDesign }) {
     locationAttempt.current += 1;
     setLocating(false); setLocationNote(''); update({ city: value === 'Semua lokasi' ? '' : value });
   };
+  // Deteksi kota terdekat memakai lokasi browser.
   const detect = () => {
     if (!navigator.geolocation) { setLocationNote('Browser tidak mendukung lokasi. Silakan pilih kota secara manual.'); return; }
     const attempt = ++locationAttempt.current;
@@ -94,6 +99,7 @@ export default function LiveCatalog({ loadDesign }) {
   const cityOptions = ['Semua lokasi', ...new Set([...data.cities, ...(city && !data.cities.includes(city) ? [city] : [])])];
   const search = event => { event?.preventDefault(); update({ q: draft.trim() }); };
 
+  // Ganti node desain tertentu dengan kontrol dan data nyata.
   const renderNode = (node, props) => {
     if (node.id === '84:4798') return <div {...props} className={`${props.className} live-catalog-search-wrap`}>
       <form className="live-catalog-search" onSubmit={search}>

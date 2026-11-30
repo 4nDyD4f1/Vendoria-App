@@ -1,5 +1,6 @@
 -- Keranjang customer + detail acara pada pesanan. Hanya menambah (tabel baru + kolom nullable); data lama tidak diubah.
 BEGIN;
+-- Isi keranjang: satu baris per pasangan customer dan alat, jumlah 1-99.
 CREATE TABLE IF NOT EXISTS public.keranjang (
   user_id         bigint NOT NULL REFERENCES public.pengguna(user_id) ON DELETE CASCADE,
   item_id         bigint NOT NULL REFERENCES public.item(item_id) ON DELETE CASCADE,
@@ -7,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.keranjang (
   ditambahkan_pada timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, item_id)
 );
+-- Indeks untuk pencarian berdasarkan alat.
 CREATE INDEX IF NOT EXISTS idx_keranjang_item ON public.keranjang(item_id);
 
 -- lokasi_acara (sudah ada) menyimpan alamat lengkap venue.

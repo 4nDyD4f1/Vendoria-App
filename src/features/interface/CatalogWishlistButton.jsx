@@ -5,6 +5,7 @@ import { useAuth } from '../../AuthContext';
 import { useWishlist } from './useWishlist';
 import './wishlist.css';
 
+// Tombol simpan ke wishlist untuk kartu dan detail alat dari katalog nyata.
 export default function CatalogWishlistButton({ item, overlay = false }) {
   const { user, loading: authLoading } = useAuth();
   const wishlist = useWishlist(user);

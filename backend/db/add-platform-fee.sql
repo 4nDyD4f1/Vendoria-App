@@ -5,6 +5,7 @@
 --   biaya_platform  = potongan platform dalam rupiah; persen_biaya = persen yang berlaku saat diajukan (riwayat tak berubah jika persen diganti).
 --   potongan_klaim  = ganti rugi klaim yang disetujui (pengembalian_dana) atas pesanan itu.
 BEGIN;
+-- Tambah rincian biaya pada tabel pencairan dengan CHECK agar nilainya tidak negatif atau di luar 0-100.
 ALTER TABLE public.pencairan_dana
   ADD COLUMN IF NOT EXISTS jumlah_kotor   numeric(14,2),
   ADD COLUMN IF NOT EXISTS biaya_platform numeric(14,2) NOT NULL DEFAULT 0 CHECK (biaya_platform >= 0),

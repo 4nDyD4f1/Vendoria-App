@@ -27,15 +27,19 @@ import './vendor.css';
 import './vendor-portal.css';
 import Skeleton from '../../components/Skeleton';
 
+// Menu utama dan judul halaman area vendor.
 const navigation = [['Dashboard', 'dashboard'], ['Katalog', 'katalog'], ['Pesanan', 'pesanan'], ['Serah Terima', 'serah-terima'], ['Klaim', 'klaim'], ['Pencairan', 'pencairan']];
 const titles = Object.fromEntries([...navigation, ['Profil bisnis', 'profil-bisnis'], ['Profil pemilik', 'pengaturan'], ['Verifikasi KYC', 'kyc'], ['Keamanan', 'keamanan'], ['Pencarian', 'pencarian']].map(([label, path]) => [path, label]));
 
+// Kerangka area vendor: header, pemilihan halaman dari URL, notifikasi, dan footer.
 export default function VendorWorkspace() {
   const { user } = useAuth();
   const location = useLocation();
+  // Segmen path setelah /vendor.
   const segments = location.pathname.replace(/^\/vendor\/?/, '').split('/').filter(Boolean);
   const page = segments[0] || 'dashboard';
   const resourceKey = Object.keys(resources).find(key => resources[key].path === page);
+  // Data bersama; resource nyata dikosongkan dulu lalu diisi dari backend.
   const [data, setData] = useState(() => ({ ...structuredClone(initialData), catalog: [], orders: [], handovers: [], claims: [], payouts: [] }));
   const [catalogVendor, setCatalogVendor] = useState(null);
   const [ordersVendor, setOrdersVendor] = useState(null);
@@ -43,6 +47,7 @@ export default function VendorWorkspace() {
   const profileRequest = useRef(0);
   const [handoverVendor, setHandoverVendor] = useState(null);
   const [searchVendor, setSearchVendor] = useState(null);
+  // Callback dari tiap halaman untuk meneruskan data yang dimuatnya.
   const searchLoaded = useCallback(value => setSearchVendor(value.vendor), []);
   const handoversLoaded = useCallback(value => {
     setHandoverVendor(value.vendor);
@@ -73,6 +78,7 @@ export default function VendorWorkspace() {
     window.addEventListener('focus', load);
     return () => { lifecycle.abort(); window.removeEventListener('focus', load); };
   }, [location.pathname, user?.user_id]);
+  // Terima daftar pesanan dari halaman Pesanan.
   const ordersLoaded = useCallback(value => {
     setOrdersVendor(value.vendor);
     setData(current => ({
@@ -99,9 +105,11 @@ export default function VendorWorkspace() {
   const unread = notifications.filter(item => !item.read).length;
   const title = titles[page] || (['notifikasi', 'notifikasi-menu'].includes(page) ? 'Notifikasi' : 'Halaman vendor');
 
+  // Judul tab browser, dan pembersihan saat keluar.
   useEffect(() => { const previousTitle = document.title; document.title = `${title} | Vendor Vendoria`; window.scrollTo(0, 0); return () => { document.title = previousTitle; }; }, [location.pathname, title]);
   useEffect(() => () => { clearTimeout(timer.current); objectUrls.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
+  // Pemberitahuan singkat, serta aksi simpan dan hapus untuk data yang hanya hidup di browser.
   const notify = message => { setToast(message); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 4500); };
   const save = (key, record) => {
     if (['catalog', 'orders', 'handovers', 'claims', 'payouts'].includes(key)) return;
@@ -113,8 +121,10 @@ export default function VendorWorkspace() {
   const remove = (key, ids) => { if (['catalog', 'orders', 'handovers', 'claims', 'payouts'].includes(key)) return; setData(current => ({ ...current, [key]: current[key].filter(record => !ids.includes(record.id)) })); notify(`${ids.length} data dihapus dari pratinjau.`); };
   const onUpload = file => { const url = URL.createObjectURL(file); objectUrls.current.push(url); return url; };
   // Notifikasi = pesanan/klaim/pencairan yang perlu ditindak (server); dimuat ulang tiap pindah halaman agar ikut perkembangan terbaru.
+  // Muat notifikasi tiap pindah halaman.
   const loadNotifications = useCallback(() => listVendorNotifications().then(setNotifications).finally(() => setNotificationsReady(true)), []);
   useEffect(() => { loadNotifications().catch(() => {}); }, [location.pathname, loadNotifications]);
+  // Perbarui tampilan lebih dulu; bila server menolak, muat ulang.
   const changeNotifications = (send, apply, ids) => {
     if (!ids.length) return;
     setNotifications(apply);
@@ -123,6 +133,7 @@ export default function VendorWorkspace() {
   const readNotifications = ids => { const unreadIds = notifications.filter(item => !item.read && ids.includes(item.id)).map(item => item.id); changeNotifications(readVendorNotifications, current => current.map(item => unreadIds.includes(item.id) ? { ...item, read: true } : item), unreadIds); };
   const deleteNotification = id => { changeNotifications(dismissVendorNotifications, current => current.filter(item => item.id !== id), [id]); notify('Notifikasi dihapus.'); };
 
+  // Pilih isi halaman; fitur bisnis dibungkus penjaga kesiapan vendor.
   let content;
   if (resourceKey === 'catalog') content = <RequireAuth role="vendor"><VendorBusinessGate><VendorCatalogPage segments={segments} onLoaded={catalogLoaded} notify={notify} onUpload={onUpload} /></VendorBusinessGate></RequireAuth>;
   else if (resourceKey === 'orders') content = <RequireAuth role="vendor"><VendorBusinessGate><VendorOrdersPage segments={segments} onLoaded={ordersLoaded} notify={notify} /></VendorBusinessGate></RequireAuth>;
@@ -136,6 +147,7 @@ export default function VendorWorkspace() {
   else if (page === 'pencarian') content = <RequireAuth role="vendor"><VendorSearch onLoaded={searchLoaded} /></RequireAuth>;
   else content = <><PageHeading title="Halaman tidak ditemukan" /><section className="v-card"><EmptyState title="Alamat workspace tidak tersedia" description="Gunakan navigasi di atas untuk membuka halaman vendor."><Link className="v-button v-button-primary" to="/vendor/dashboard">Kembali ke dashboard</Link></EmptyState></section></>;
 
+  // Susunan tampilan.
   return <div className="vendor-workspace vendor-portal">
     <a className="v-skip-link" href="#vendor-main">Langsung ke konten</a>
     <div className="vendor-shell">

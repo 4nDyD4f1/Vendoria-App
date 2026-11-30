@@ -8,6 +8,7 @@ import Skeleton from '../../components/Skeleton';
 
 const fields = { nama_vendor: 'Nama bisnis', kota: 'Kota operasional', alamat: 'Alamat bisnis', deskripsi: 'Tentang bisnis' };
 
+// Penjaga fitur vendor: halaman hanya ditampilkan bila KYC terverifikasi dan profil bisnis lengkap.
 export default function VendorBusinessGate({ children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -15,6 +16,7 @@ export default function VendorBusinessGate({ children }) {
   const key = `${owner}:${pathname}`;
   const [state, setState] = useState({ key: '', data: null, error: '', status: 0 });
   const sequence = useRef(0);
+  // Cek kesiapan ke server; sequence mengabaikan respons lama.
   const load = useCallback(() => {
     const request = ++sequence.current;
     return api('/api/vendor/readiness').then(data => {
@@ -22,6 +24,7 @@ export default function VendorBusinessGate({ children }) {
       if (request === sequence.current) setState({ key, data, error: '', status: 0 });
     }).catch(error => { if (request === sequence.current) setState({ key, data: null, error: error.message, status: error.status }); });
   }, [key, owner]);
+  // Cek ulang saat jendela kembali aktif dan tiap 20 detik.
   useEffect(() => {
     const requests = sequence;
     load();
@@ -31,9 +34,11 @@ export default function VendorBusinessGate({ children }) {
     return () => { ++requests.current; clearInterval(timer); window.removeEventListener('focus', focus); };
   }, [load]);
   const current = state.key === key;
+  // Selama hasil untuk akun dan halaman ini belum ada, jangan tampilkan isi.
   if (!current) return <Skeleton variant="detail" label="Memeriksa kesiapan bisnis…" />;
   if (state.error) return <section className="v-card vb-gate" role="alert"><h1>Kesiapan bisnis belum dapat diperiksa</h1><p>{state.error}</p><div className="vb-actions">{[401, 403].includes(state.status) ? <Link className="v-button v-button-primary" to="/login">Masuk kembali</Link> : <button className="v-button v-button-primary" type="button" onClick={state.status === 409 ? () => window.location.reload() : load}>{state.status === 409 ? 'Muat ulang halaman' : 'Coba lagi'}</button>}</div></section>;
   const { data } = state;
+  // Siap: teruskan ke halaman; belum: tampilkan daftar syarat.
   if (data.ready) return children;
   const verified = data.verification === 'terverifikasi';
   return <section className="v-card vb-gate" aria-labelledby="business-gate-title"><div className="vb-icon"><LockKeyhole size={27} /></div><p className="vb-eyebrow">SIAPKAN BISNIS ANDA</p><h1 id="business-gate-title">Aktifkan bisnis untuk mulai menyewakan alat</h1><p>Katalog, pesanan, serah terima, klaim, dan pencairan tersedia setelah KYC Anda terverifikasi dan profil bisnis lengkap. Status bisnis akan aktif secara otomatis.</p>

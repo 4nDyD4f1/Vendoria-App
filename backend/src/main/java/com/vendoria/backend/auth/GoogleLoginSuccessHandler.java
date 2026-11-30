@@ -39,6 +39,7 @@ class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
 	}
 
 	@Override
+	// Dijalankan sekali setiap login Google berhasil.
 	public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
 			Authentication authentication) throws IOException {
 		OidcUser google = (OidcUser) authentication.getPrincipal(); // scope "openid" => OidcUser
@@ -46,15 +47,20 @@ class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
 		// Sesi hanya boleh berisi user_id (seperti login password); buang konteks Spring Security (berisi ID token Google).
 		session.removeAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
 		try {
+			// Cari akun yang cocok atau buat baru.
 			Pengguna user = users.findOrCreate(google.getSubject(), google.getEmail(),
 					Boolean.TRUE.equals(google.getEmailVerified()), google.getFullName());
 			users.perbaruiFoto(user, google.getPicture());
+			// Mulai sesi lewat jalur yang sama dengan login password (termasuk 2FA bila aktif).
 			Object result = security.startLogin(user.getUserId(), request);
+			// Arahkan browser ke halaman OTP atau ke halaman tujuan sesuai peran.
 			response.sendRedirect(frontendUrl + (result instanceof AccountSecurityDtos.OtpResponse
 					? "/two-factor-verification" : AccountSecurityService.destination(user.getRole())));
+		// Kegagalan yang dikenali: kirim kode error ke halaman login.
 		} catch (GoogleLoginException e) {
 			invalidate(request);
 			response.sendRedirect(frontendUrl + "/login?error=" + e.code);
+		// Kegagalan tak terduga: catat di log dan tampilkan error umum.
 		} catch (RuntimeException e) {
 			log.error("Login Google gagal saat menyimpan/mengambil user", e);
 			invalidate(request);
@@ -62,6 +68,7 @@ class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
 		}
 	}
 
+	// Menghapus sesi setengah jadi bila login gagal.
 	private void invalidate(HttpServletRequest request) {
 		HttpSession session = request.getSession(false);
 		if (session != null) session.invalidate();

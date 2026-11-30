@@ -5,6 +5,7 @@ import { decideKyc, getKyc, kycStatus } from './kycApi';
 import PrivateKycImage from './PrivateKycImage';
 import Skeleton from '../../components/Skeleton';
 
+// Modal pemeriksaan satu pengajuan KYC.
 export default function KycReviewModal({ id, onClose, onDecided }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
@@ -14,6 +15,7 @@ export default function KycReviewModal({ id, onClose, onDecided }) {
   const dialog = useRef(null);
   const host = document.querySelector('.admin-workspace');
 
+  // Muat detail pengajuan.
   useEffect(() => {
     const lifecycle = new AbortController();
     getKyc(id).then(value => { if (!lifecycle.signal.aborted) { setDetail(value); setNote(value.catatan_admin || ''); } })
@@ -21,6 +23,7 @@ export default function KycReviewModal({ id, onClose, onDecided }) {
     return () => { lifecycle.abort(); };
   }, [id]);
 
+  // Aksesibilitas modal: latar dibuat inert, scroll dikunci, fokus masuk lalu dikembalikan.
   useEffect(() => {
     const trigger = document.activeElement;
     const previousOverflow = document.body.style.overflow;
@@ -35,6 +38,7 @@ export default function KycReviewModal({ id, onClose, onDecided }) {
     };
   }, [host]);
 
+  // Kirim keputusan; penolakan wajib beralasan, klik ganda dicegah.
   const decide = async status => {
     if (pending.current || !detail) return;
     if (status === 'ditolak' && !note.trim()) { setError('Alasan penolakan wajib diisi.'); return; }
@@ -49,8 +53,10 @@ export default function KycReviewModal({ id, onClose, onDecided }) {
   const identity = detail?.identity;
   const waiting = record?.status === 'menunggu';
 
+  // Dirender lewat portal ke dalam area admin.
   return createPortal(<div className="v-modal-backdrop kyc-modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="v-modal kyc-review-modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="kyc-review-title" aria-busy={busy} onKeyDown={event => {
+      // Escape menutup; Tab berputar hanya di dalam modal.
       if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
       if (event.key === 'Tab') {
         const controls = [...dialog.current.querySelectorAll('button:not(:disabled),textarea:not(:disabled),a[href]')];

@@ -13,6 +13,7 @@ import com.vendoria.backend.auth.AdminNotificationDtos.*;
 @Service
 class AdminNotificationService {
   // Notifikasi hilang sendiri begitu antreannya diputuskan.
+  // Gabungan antrean yang perlu ditindak: KYC, klaim, pencairan, barang yang belum kembali, dan refund.
   private static final String PENDING="""
       select 'kyc:'||k.kyc_id as kunci,'Pengajuan KYC baru' as judul,u.nama||' ('||u.role||') menunggu verifikasi identitas.' as isi,
         k.diajukan_pada as waktu,'/admin/kyc/KYC-'||k.kyc_id as tautan
@@ -42,6 +43,7 @@ class AdminNotificationService {
 
   // shortcut: 50 notifikasi terbaru saja; yang lebih lama tampil setelah yang baru ditangani. Upgrade bila antrean rutin > 50.
   @Transactional(readOnly=true)
+  // Daftar notifikasi digabung dengan status baca/hapus admin ini.
   List<Notification> list(Long actorId) {
     admin(actorId,false);
     return jdbc.query("""
@@ -53,12 +55,15 @@ class AdminNotificationService {
   }
 
   @Transactional
+  // Tandai dibaca.
   void markRead(Long actorId,List<String> ids) { write(actorId,ids,"now()","null"); }
 
   @Transactional
+  // Tandai dibaca sekaligus disembunyikan.
   void dismiss(Long actorId,List<String> ids) { write(actorId,ids,"now()","now()"); }
 
   // Hanya kunci yang memang sedang menjadi notifikasi yang disimpan: id asal tidak menambah baris.
+  // Upsert status; %s diisi literal "now()"/"null" dari kode, bukan input pengguna.
   private void write(Long actorId,List<String> ids,String read,String dismissed) {
     admin(actorId,true);
     jdbc.update("""
@@ -69,6 +74,7 @@ class AdminNotificationService {
         """.formatted(read,dismissed,PENDING),actorId,ids.stream().distinct().toArray(String[]::new));
   }
 
+  // Hanya administrator aktif.
   private void admin(Long id,boolean lock) {
     if(id==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
     var rows=jdbc.queryForList("select role,status_akun from pengguna where user_id=?"+(lock?" for update":""),id);

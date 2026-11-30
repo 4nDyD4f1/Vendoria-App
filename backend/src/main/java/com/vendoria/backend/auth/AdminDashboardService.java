@@ -18,9 +18,12 @@ class AdminDashboardService {
   AdminDashboardService(JdbcTemplate jdbc) { this.jdbc=jdbc; }
 
   @Transactional(readOnly=true)
+  // Menghitung seluruh angka dashboard.
   Summary summary(Long actorId) {
     admin(actorId);
+    // GMV: total nilai sewa pesanan (tidak batal) dalam 30 hari terakhir.
     long gmv=money("select coalesce(sum(total_biaya_sewa),0) from pemesanan where status_pesanan<>'dibatalkan' and tanggal_pemesanan>=now()-interval '30 days'");
+    // Escrow: uang terverifikasi pada pesanan belum selesai, dikurangi pengembalian yang sudah ditransfer.
     long escrow=money("""
         select coalesce((select sum(b.jumlah) from pembayaran b join pemesanan p on p.order_id=b.order_id
             where b.status='terverifikasi' and p.status_pesanan not in ('selesai','dibatalkan')),0)
@@ -28,6 +31,7 @@ class AdminDashboardService {
             where r.status='berhasil' and p.status_pesanan not in ('selesai','dibatalkan')),0)
         """);
     // minggu ke-n mundur dari minggu berjalan (n=0); urut dari terlama
+    // Nilai dan jumlah pesanan per minggu selama 8 minggu.
     List<Week> weekly=new ArrayList<>(jdbc.query("""
         select s.n,coalesce(sum(p.total_biaya_sewa),0) as total,count(p.order_id) as jumlah
         from generate_series(0,7) s(n)
@@ -36,6 +40,7 @@ class AdminDashboardService {
           and p.tanggal_pemesanan<date_trunc('week',now())-make_interval(weeks=>s.n-1)
         group by s.n order by s.n desc
         """,(rs,i)->new Week(rs.getInt("n")==0?"Ini":"M-"+rs.getInt("n"),rs.getBigDecimal("total").longValue(),rs.getInt("jumlah"))));
+    // Enam pesanan terbaru dengan label status yang mudah dibaca.
     List<Recent> recent=jdbc.query("""
         select p.kode_pemesanan,c.nama as customer,v.nama_vendor,p.total_biaya_sewa,
           case p.status_pesanan when 'menunggu_pembayaran' then 'Menunggu Pembayaran' when 'menunggu_konfirmasi' then 'Menunggu Konfirmasi'
@@ -47,6 +52,7 @@ class AdminDashboardService {
     return new Summary(gmv,escrow,weekly,recent,health());
   }
 
+  // Indikator kesehatan: persentase klaim, rata-rata jam pengembalian dana, dan rating.
   private Health health() {
     Double dispute=jdbc.queryForObject("""
         select case when o.total=0 then null else round(100.0*k.total/o.total,1)::float8 end
@@ -60,7 +66,9 @@ class AdminDashboardService {
     BigDecimal avg=(BigDecimal)rating.get("rata");
     return new Health(dispute,release,avg==null?null:avg.setScale(1,RoundingMode.HALF_UP).doubleValue(),((Number)rating.get("jumlah")).intValue());
   }
+  // Pembantu query yang menghasilkan satu angka uang.
   private long money(String sql) { return jdbc.queryForObject(sql,BigDecimal.class).longValue(); }
+  // Hanya administrator aktif.
   private void admin(Long id) {
     if(id==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
     var rows=jdbc.queryForList("select role,status_akun from pengguna where user_id=?",id);

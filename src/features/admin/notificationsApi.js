@@ -1,5 +1,6 @@
 import { api } from '../../api';
 
+// API notifikasi admin.
 const BASE = '/api/admin/notifications';
 const headers = { 'X-Admin-Notifications': '1' };
 
@@ -12,6 +13,7 @@ export function ago(iso) {
   return `${Math.floor(minutes / 1440)} hari lalu`;
 }
 
+// Ambil, tandai dibaca, dan sembunyikan notifikasi.
 export const listNotifications = async () => (await api(BASE)).map(item => ({ ...item, time: ago(item.createdAt) }));
 export const readNotifications = ids => api(`${BASE}/read`, { method: 'POST', headers, body: { ids } });
 export const dismissNotifications = ids => api(`${BASE}/dismiss`, { method: 'POST', headers, body: { ids } });

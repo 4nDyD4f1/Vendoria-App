@@ -5,6 +5,7 @@ import AuthLayout from '../components/AuthLayout';
 import { StepIndicator } from './ForgotPasswordPage';
 import { api } from '../api';
 
+// Langkah 3: membuat kata sandi baru memakai token dari verifikasi OTP.
 const ResetPasswordPage = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -14,11 +15,13 @@ const ResetPasswordPage = () => {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  // Token hanya ada di state router; hilang bila halaman dimuat ulang.
   const resetToken = useLocation().state?.resetToken;
 
   // Dibuka tanpa lewat verifikasi OTP: tidak ada izin reset
   if (!resetToken) return <Navigate to="/forgot-password" replace />;
 
+  // Validasi panjang dan kesamaan konfirmasi.
   const passwordError =
     newPassword.length < 8
       ? 'Kata sandi minimal 8 karakter'
@@ -27,6 +30,7 @@ const ResetPasswordPage = () => {
       : '';
   const confirmError = newPassword !== confirmPassword ? 'Konfirmasi kata sandi tidak sama' : '';
 
+  // Kirim ke server lalu kembali ke login dengan pesan sukses.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched(true);

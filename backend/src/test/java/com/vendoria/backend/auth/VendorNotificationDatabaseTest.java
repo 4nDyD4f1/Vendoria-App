@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/vendor/notifications; all fixture rows roll back. */
+// Test integrasi database untuk notifikasi vendor.
 @SpringBootTest
 @Transactional
 class VendorNotificationDatabaseTest {
@@ -30,6 +31,7 @@ class VendorNotificationDatabaseTest {
 	private long vendorUser, otherVendorUser, customer, vendorId, otherId, newOrder, serahOrder, claim, processing, paid, oldPaid, failed;
 	private String token;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -92,6 +94,7 @@ class VendorNotificationDatabaseTest {
 
 	private String id(String key) { return "$[?(@.id=='" + key + "')]"; }
 
+	// Hanya kejadian milik vendor ini.
 	@Test
 	void listShowsOnlyThisVendorsActionableEventsAndRecentOutcomes() throws Exception {
 		mvc.perform(get("/api/vendor/notifications")).andExpect(status().isUnauthorized());
@@ -109,6 +112,7 @@ class VendorNotificationDatabaseTest {
 		list(otherVendorUser).andExpect(jsonPath("$.length()").value(1));
 	}
 
+	// Vendor belum terverifikasi mendapat pengingat KYC walau tanpa profil bisnis.
 	@Test
 	void unverifiedVendorGetsKycReminderEvenWithoutBusinessProfile() throws Exception {
 		long fresh = vendorUser + 3;
@@ -122,6 +126,7 @@ class VendorNotificationDatabaseTest {
 		list(vendorUser).andExpect(jsonPath(id("kyc:0:belum")).isEmpty());
 	}
 
+	// Pergantian tahap mengganti notifikasi.
 	@Test
 	void stageChangesReplaceNotification() throws Exception {
 		jdbc.update("update pemesanan set status_pesanan='dikonfirmasi' where order_id=?", newOrder);
@@ -132,6 +137,7 @@ class VendorNotificationDatabaseTest {
 		list(vendorUser).andExpect(jsonPath(id("klaim:" + claim + ":buka")).isEmpty()).andExpect(jsonPath(id("klaim:" + claim + ":putusan") + ".title").value("Deposit jaminan menjadi hak Anda"));
 	}
 
+	// Status baca/sembunyi per pengguna; kunci asing diabaikan.
 	@Test
 	void readAndDismissAreRememberedPerUserAndIgnoreForeignKeys() throws Exception {
 		String key = "pesanan:" + newOrder + ":konfirmasi";

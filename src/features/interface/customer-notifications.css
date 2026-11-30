@@ -1,3 +1,4 @@
+/* Tombol lonceng dan panel notifikasi customer. */
 .customer-notifications { position: relative; flex-shrink: 0; }
 .customer-notifications-trigger { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; color: #3a2a21; background: transparent; cursor: pointer; }
 .customer-notifications-trigger:hover,.customer-notifications-trigger[aria-expanded=true] { background: #efe3d9; }
@@ -29,6 +30,7 @@
 .customer-notifications-error { padding: 12px 20px; background: #fff1ee; color: #9c3a30; font-size: 11px; line-height: 1.6; }
 .customer-notifications-error p { margin: 0 0 6px; }
 .customer-notifications-error button { border: 0; background: transparent; color: inherit; font-weight: 600; padding: 4px 0; }
+/* Penyesuaian layar kecil. */
 @media(max-width: 900px) {
   .vendoria-interface .interface-header-actions:has(.customer-notifications) { display: flex; margin-left: auto; }
   .vendoria-interface .interface-header-actions:has(.customer-notifications) > button,.vendoria-interface .interface-header-actions:has(.customer-notifications) > .interface-profile-wrap { display: none; }

@@ -17,10 +17,12 @@ import com.vendoria.backend.auth.RefundAccountDtos.*;
  */
 @Service
 class RefundAccountService {
+  // Maksimum rekening per customer.
   static final int MAX=5;
   private final JdbcTemplate jdbc;
   RefundAccountService(JdbcTemplate jdbc) { this.jdbc=jdbc; }
 
+  // Daftar rekening, yang utama lebih dulu.
   @Transactional
   List<Account> list(Long userId) {
     CustomerGuard.lock(jdbc,userId);
@@ -28,20 +30,25 @@ class RefundAccountService {
         (rs,n)->account(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),rs.getBoolean(5)),userId);
   }
 
+  // Tambah rekening.
   @Transactional
   Account create(Long userId,Input input) {
     String name=CustomerGuard.lock(jdbc,userId);
+    // Nama pemilik harus sama dengan nama akun.
     if(!normalize(name).equals(normalize(input.owner()))) throw bad("Nama pemilik harus sama dengan nama akun Anda ("+name+")");
+    // Batas jumlah dan larangan rekening ganda.
     int count=jdbc.queryForObject("select count(*) from rekening_refund where user_id=?",Integer.class,userId);
     if(count>=MAX) throw bad("Maksimal "+MAX+" rekening refund");
     if(Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from rekening_refund where user_id=? and bank=? and nomor_rekening=?)",Boolean.class,userId,input.bank(),input.number()))) throw duplicate();
     try {
+      // Rekening pertama otomatis menjadi utama.
       long id=jdbc.queryForObject("insert into rekening_refund(user_id,bank,nomor_rekening,nama_pemilik,utama) values (?,?,?,?,?) returning rekening_id",
           Long.class,userId,input.bank(),input.number(),input.owner(),count==0);
       return account(id,input.bank(),input.number(),input.owner(),count==0);
     } catch(DataIntegrityViolationException e) { throw duplicate(); } // balapan dua permintaan: batas unik DB tetap menang
   }
 
+  // Riwayat refund pada pesanan milik customer.
   @Transactional(readOnly=true)
   List<Refund> history(Long userId) {
     if(userId==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
@@ -54,7 +61,9 @@ class RefundAccountService {
   }
 
   /** 8830-•••••-7992: 4 digit awal dan 4 digit akhir. */
+  // Samarkan bagian tengah nomor rekening.
   static String mask(String number) { return number.substring(0,4)+"-"+"•".repeat(number.length()-8)+"-"+number.substring(number.length()-4); }
+  // Pembantu: bentuk DTO, normalisasi nama, dan pembuatan error.
   private static Account account(long id,String bank,String number,String owner,boolean primary) { return new Account(String.valueOf(id),bank,mask(number),owner,primary); }
   private static String normalize(String name) { return name.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT); }
   private static ResponseStatusException duplicate() { return new ResponseStatusException(HttpStatus.CONFLICT,"Rekening ini sudah terdaftar"); }

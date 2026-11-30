@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeading } from './VendorUi';
 
+// Halaman notifikasi dengan pilihan semua atau belum dibaca; dipakai vendor dan admin.
 export function VendorNotifications({ notifications, onRead, onDelete }) {
   const [filter, setFilter] = useState('all');
   const unread = notifications.filter(item => !item.read).length;

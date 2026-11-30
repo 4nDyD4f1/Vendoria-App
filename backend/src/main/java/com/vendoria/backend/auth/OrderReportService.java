@@ -20,12 +20,14 @@ import com.vendoria.backend.auth.OrderReportDtos.*;
  */
 @Service
 class OrderReportService {
+    // Jenis laporan customer yang tersedia.
     private static final List<String> TYPES = List.of("tidak_sampai", "tidak_sesuai", "kurang", "tidak_berfungsi", "lainnya");
     private final JdbcTemplate jdbc;
     private final HandoverPhotoStore photos;
 
     OrderReportService(JdbcTemplate jdbc, HandoverPhotoStore photos) { this.jdbc = jdbc; this.photos = photos; }
 
+    // Data form laporan untuk satu pesanan milik customer.
     @Transactional(readOnly = true)
     Form form(Long actorId, String reference) {
         role(actorId, "customer");
@@ -33,10 +35,12 @@ class OrderReportService {
     }
 
     @Transactional
+    // Membuat laporan baru.
     Form create(Long actorId, String reference, Input input, MultipartFile file) {
         role(actorId, "customer");
         var order = order(actorId, reference, true);
         long orderId = ((Number) order.get("order_id")).longValue();
+        // Satu pesanan hanya boleh satu laporan, dan jenisnya harus sedang tersedia.
         var form = form(order);
         if (form.report() != null) throw conflict("Pesanan ini sudah pernah dilaporkan");
         var option = form.options().stream().filter(o -> o.type().equals(input.type())).findFirst().orElseThrow(() -> bad("Jenis laporan tidak valid"));
@@ -44,6 +48,7 @@ class OrderReportService {
 
         Long itemId = null;
         Integer units = null;
+        // Jenis "kurang" dan "tidak berfungsi" harus menyebut alat dan jumlah unit.
         if (Set.of("kurang", "tidak_berfungsi").contains(input.type())) {
             var item = form.items().stream().filter(i -> Objects.equals(i.itemId(), input.itemId())).findFirst()
                 .orElseThrow(() -> bad("Pilih alat yang bermasalah"));
@@ -51,6 +56,7 @@ class OrderReportService {
             itemId = item.itemId();
             units = input.units();
         }
+        // Foto wajib kecuali barang tidak sampai.
         boolean hasPhoto = file != null && !file.isEmpty();
         if (!hasPhoto && !"tidak_sampai".equals(input.type())) throw bad("Sertakan foto sebagai bukti");
         jdbc.update("insert into klaim(order_id,user_id,alasan,jenis,item_id,jumlah_unit,foto_pelapor) values (?,?,?,?,?,?,?)",
@@ -61,6 +67,7 @@ class OrderReportService {
     /** Satu tanggapan vendor sebelum admin memutuskan. */
     @Transactional
     void respond(Long actorId, long claimId, String text, MultipartFile file) {
+        // Vendor harus siap dan laporan harus miliknya.
         VendorBusinessPolicy.requireReady(jdbc, actorId, true);
         var claim = vendorClaim(actorId, claimId);
         if (!List.of("diajukan", "ditinjau").contains(claim.get("status"))) throw conflict("Laporan sudah diputuskan");
@@ -72,6 +79,7 @@ class OrderReportService {
     /** "Barang tidak sesuai": dana baru kembali setelah barang diterima lagi (dikonfirmasi vendor atau admin). */
     @Transactional
     void confirmReturned(Long actorId, long claimId, boolean asAdmin) {
+        // Admin atau vendor pemilik boleh mengonfirmasi.
         if (asAdmin) {
             role(actorId, "admin");
             if (jdbc.queryForList("select 1 from klaim where klaim_id=? and jenis<>'kerusakan' for update", claimId).isEmpty()) throw missing();
@@ -82,12 +90,14 @@ class OrderReportService {
         var claim = jdbc.queryForMap("select order_id,jenis,status,barang_kembali_pada from klaim where klaim_id=?", claimId);
         if (!"tidak_sesuai".equals(claim.get("jenis")) || !"disetujui".equals(claim.get("status")) || claim.get("barang_kembali_pada") != null)
             throw conflict("Laporan ini tidak sedang menunggu pengembalian barang");
+        // Barang diterima -> refund penuh dan pesanan dibatalkan.
         jdbc.update("update klaim set barang_kembali_pada=now() where klaim_id=?", claimId);
         refundAllAndCancel(((Number) claim.get("order_id")).longValue(), claimId, actorId, "Barang tidak sesuai");
     }
 
     /** Dipanggil AdminClaimService saat laporan customer disetujui. units/amount = koreksi admin (opsional). */
     void approve(long claimId, Long adminId, Integer units, Long amount) {
+        // Ambil data pesanan dan klaim; days = lama sewa, used = hari yang sudah terpakai saat dilaporkan.
         var claim = jdbc.queryForMap("""
             select k.order_id,k.jenis,k.item_id,k.jumlah_unit,p.total_biaya_sewa,
               greatest(p.tanggal_selesai_sewa-p.tanggal_mulai_sewa,1) as days,
@@ -97,6 +107,7 @@ class OrderReportService {
         long orderId = ((Number) claim.get("order_id")).longValue();
         String type = (String) claim.get("jenis");
         BigDecimal refund;
+        // Besar pengembalian ditentukan jenis laporan.
         switch (type) {
             case "tidak_sampai" -> { refundAllAndCancel(orderId, claimId, adminId, "Barang tidak sampai"); return; }
             case "tidak_sesuai" -> { return; } // menunggu barang kembali
@@ -105,6 +116,7 @@ class OrderReportService {
                 refund = BigDecimal.valueOf(amount);
                 if (refund.compareTo((BigDecimal) claim.get("total_biaya_sewa")) > 0) throw bad("Pengembalian tidak boleh melebihi total sewa");
             }
+            // "kurang" / "tidak_berfungsi": proporsional terhadap harga unit yang bermasalah.
             default -> {
                 var line = jdbc.queryForMap("select sum(jumlah_sewa) as qty,sum(subtotal) as subtotal from detail_item where order_id=? and item_id=?",
                     orderId, claim.get("item_id"));
@@ -113,24 +125,29 @@ class OrderReportService {
                 if (affected > quantity) throw bad("Jumlah unit harus 1 sampai " + quantity);
                 refund = ((BigDecimal) line.get("subtotal")).multiply(BigDecimal.valueOf(affected));
                 long divisor = quantity;
+                // "tidak_berfungsi": hanya sisa hari yang belum terpakai yang dikembalikan.
                 if ("tidak_berfungsi".equals(type)) {
                     int days = ((Number) claim.get("days")).intValue(), used = Math.min(((Number) claim.get("used")).intValue(), days - 1);
                     refund = refund.multiply(BigDecimal.valueOf(days - used));
                     divisor *= days;
                 }
+                // Dibagi paling akhir agar pembulatan hanya terjadi sekali.
                 refund = refund.divide(BigDecimal.valueOf(divisor), 0, RoundingMode.HALF_UP);
             }
         }
+        // Catat pengembalian dana untuk ditransfer admin.
         if (refund.signum() > 0)
             jdbc.update("insert into pengembalian_dana(order_id,klaim_id,jumlah,alasan) values (?,?,?,?)", orderId, claimId, refund, label(type));
     }
 
+    // Foto bukti hanya untuk customer pemilik, vendor pemilik, atau admin.
     @Transactional(readOnly = true)
     byte[] photo(Long actorId, long claimId, String side) {
         if (actorId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
         var users = jdbc.queryForList("select role,status_akun from pengguna where user_id=?", actorId);
         if (users.isEmpty() || !Pengguna.AKTIF.equals(users.getFirst().get("status_akun"))) throw missing();
         String role = (String) users.getFirst().get("role");
+        // Nama kolom dipilih dari dua literal tetap, bukan dari input.
         var locators = jdbc.queryForList("select " + ("vendor".equals(side) ? "k.foto_vendor" : "k.foto_pelapor") + """
              from klaim k join pemesanan p on p.order_id=k.order_id join vendor v on v.vendor_id=p.vendor_id
             where k.klaim_id=? and ((?='customer' and p.user_id=?) or (?='vendor' and v.user_id=?) or ?='admin')
@@ -139,6 +156,7 @@ class OrderReportService {
         return photos.read(locators.getFirst());
     }
 
+    // Refund seluruh pembayaran lalu batalkan pesanan.
     private void refundAllAndCancel(long orderId, long claimId, Long actorId, String reason) {
         // Semua uang yang sudah masuk (sewa dan deposit) kembali; vendor tidak mendapat apa-apa.
         jdbc.update("""
@@ -152,6 +170,7 @@ class OrderReportService {
             orderId, from, actorId, "Laporan pelanggan disetujui: " + reason.toLowerCase(Locale.ROOT));
     }
 
+    // Cari pesanan milik customer berdasarkan kode atau ID, beserta penanda waktu untuk aturan laporan.
     private Map<String, Object> order(Long actorId, String reference, boolean lock) {
         var rows = jdbc.queryForList("""
             select p.order_id,p.kode_pemesanan,p.status_pesanan,v.nama_vendor,
@@ -166,6 +185,7 @@ class OrderReportService {
         return rows.getFirst();
     }
 
+    // Susun form: daftar alat, laporan yang ada, dan jenis yang bisa dipilih beserta alasannya.
     private Form form(Map<String, Object> order) {
         long orderId = ((Number) order.get("order_id")).longValue();
         var items = jdbc.query("""
@@ -176,12 +196,14 @@ class OrderReportService {
             (rs, n) -> new Report(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)), orderId)
             .stream().findFirst().orElse(null);
 
+        // Kondisi pesanan yang menentukan jenis laporan mana yang aktif.
         String status = (String) order.get("status_pesanan");
         boolean started = Boolean.TRUE.equals(order.get("started"));
         boolean awaiting = Boolean.TRUE.equals(order.get("awaiting"));
         boolean handedOver = order.get("handed_over") != null;
         boolean open = !awaiting && ("dikonfirmasi".equals(status) || "berjalan".equals(status));
         boolean active = open && ("berjalan".equals(status) || started);
+        // reason null berarti jenis tersebut boleh dipilih.
         var options = TYPES.stream().map(type -> {
             String reason = null;
             if (report != null) reason = "Pesanan ini sudah pernah dilaporkan";
@@ -195,6 +217,7 @@ class OrderReportService {
         return new Form(orderId, (String) order.get("kode_pemesanan"), (String) order.get("nama_vendor"), items, options, report);
     }
 
+    // Klaim customer pada pesanan milik vendor ini (dikunci).
     private Map<String, Object> vendorClaim(Long actorId, long claimId) {
         var rows = jdbc.queryForList("""
             select k.status,k.tanggapan_vendor from klaim k join pemesanan p on p.order_id=k.order_id join vendor v on v.vendor_id=p.vendor_id
@@ -204,6 +227,7 @@ class OrderReportService {
         return rows.getFirst();
     }
 
+    // Simpan foto; berkasnya dihapus bila transaksi tidak jadi commit.
     private String store(MultipartFile file) {
         String locator = photos.save(photos.normalize(file));
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -216,6 +240,7 @@ class OrderReportService {
         return locator;
     }
 
+    // Memastikan akun aktif dengan peran tertentu.
     private void role(Long actorId, String role) {
         if (actorId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
         var rows = jdbc.queryForList("select role,status_akun from pengguna where user_id=?", actorId);
@@ -224,6 +249,7 @@ class OrderReportService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Akun ini tidak dapat melakukan tindakan tersebut");
     }
 
+    // Label tampilan untuk tiap jenis laporan.
     static String label(String type) {
         return switch (type) {
             case "tidak_sampai" -> "Barang tidak sampai";
@@ -233,6 +259,7 @@ class OrderReportService {
             default -> "Lainnya";
         };
     }
+    // Pembantu pembuatan error.
     private static ResponseStatusException bad(String m) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, m); }
     private static ResponseStatusException conflict(String m) { return new ResponseStatusException(HttpStatus.CONFLICT, m); }
     private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "Laporan atau pesanan tidak ditemukan"); }

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL API tests for /api/admin/categories; every fixture row rolls back. */
+// Test integrasi database untuk kategori.
 @SpringBootTest
 @Transactional
 class AdminCategoryDatabaseTest {
@@ -29,6 +30,7 @@ class AdminCategoryDatabaseTest {
   private long admin,customer;
   private String token;
   private static final String BASE="/api/admin/categories";
+  // Menyiapkan data uji sebelum tiap test.
   @BeforeEach void setup() {
     jdbc=new JdbcTemplate(source); token=UUID.randomUUID().toString().substring(0,8);
     mvc=MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r->{r.setRemoteAddr(token);return r;})).build();
@@ -44,6 +46,7 @@ class AdminCategoryDatabaseTest {
     mvc.perform(mutation(post(BASE),name(value))).andExpect(status().isCreated()).andExpect(header().string("Cache-Control","no-store"));
     return jdbc.queryForObject("select kategori_id from kategori where nama_kategori=?",Long.class,value);
   }
+  // Baca dan tulis hanya untuk administrator aktif.
   @Test void onlyActiveAdministratorsCanReadOrWrite() throws Exception {
     mvc.perform(get(BASE)).andExpect(status().isUnauthorized());
     mvc.perform(get(BASE).session(session(customer))).andExpect(status().isForbidden());
@@ -53,6 +56,7 @@ class AdminCategoryDatabaseTest {
     jdbc.update("update pengguna set status_akun='Nonaktif' where user_id=?",admin);
     mvc.perform(get(BASE).session(session(admin))).andExpect(status().isForbidden());
   }
+  // Alur tambah, ganti nama, daftar, dan hapus.
   @Test void createRenameListAndDeleteRoundTrip() throws Exception {
     long id=create("Kategori Uji "+token);
     mvc.perform(get(BASE).session(session(admin))).andExpect(status().isOk())
@@ -63,6 +67,7 @@ class AdminCategoryDatabaseTest {
     mvc.perform(mutation(post(BASE+"/delete"),"{\"ids\":["+id+"]}")).andExpect(status().isNoContent());
     assertEquals(0,jdbc.queryForObject("select count(*) from kategori where kategori_id=?",Integer.class,id));
   }
+  // Validasi nama, duplikat beda huruf besar, dan data yang tidak ada.
   @Test void validatesNameAndRejectsCaseInsensitiveDuplicatesAndMissingRows() throws Exception {
     long id=create("Unik "+token);
     mvc.perform(mutation(post(BASE),name("   "))).andExpect(status().isBadRequest());
@@ -73,6 +78,7 @@ class AdminCategoryDatabaseTest {
     mvc.perform(mutation(post(BASE+"/delete"),"{\"ids\":["+(id+1_000_000)+"]}")).andExpect(status().isNotFound());
     mvc.perform(mutation(post(BASE+"/delete"),"{\"ids\":[]}")).andExpect(status().isBadRequest());
   }
+  // Kategori yang masih dipakai tidak bisa dihapus; jumlah alatnya terhitung.
   @Test void categoryInUseCannotBeDeletedAndCountsItems() throws Exception {
     long id=create("Terpakai "+token);
     long unused=create("Kosong "+token);

@@ -6,6 +6,7 @@ import { useAuth } from '../AuthContext';
 import { api } from '../api';
 import Skeleton from '../components/Skeleton';
 
+// Kalimat penjelas sesuai tujuan OTP dari server.
 const purposeCopy = {
   login: 'menyelesaikan login', enable: 'mengaktifkan autentikasi 2 langkah',
   disable: 'menonaktifkan autentikasi 2 langkah', password: 'membuat password akun',
@@ -13,6 +14,7 @@ const purposeCopy = {
 const formatTime = seconds => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
 // Tampilan dan interaksi OTP mengikuti halaman pemulihan; endpoint dan bukti verifikasi terpisah.
+// Halaman OTP untuk login 2 langkah dan perubahan pengaturan keamanan.
 export default function TwoFactorVerificationPage() {
   const [challenge, setChallenge] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,10 +25,12 @@ export default function TwoFactorVerificationPage() {
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const inputRefs = useRef([]);
+  // pending: penjaga agar verifikasi dan kirim ulang tidak berjalan ganda.
   const pending = useRef(false);
   const navigate = useNavigate();
   const { verifyTwoFactor, user } = useAuth();
 
+  // Ambil tantangan OTP aktif dari sesi; flag active mencegah update setelah halaman ditinggalkan.
   useEffect(() => {
     let active = true;
     api('/api/auth/two-factor').then(value => { if (active) setChallenge(value); })
@@ -35,6 +39,7 @@ export default function TwoFactorVerificationPage() {
     return () => { active = false; };
   }, []);
 
+  // Hitung mundur berdasarkan waktu boleh kirim ulang dari server.
   useEffect(() => {
     const tick = () => setSecondsLeft(Math.max(0, Math.ceil((new Date(challenge?.resend_after || 0).getTime() - Date.now()) / 1000)));
     tick();
@@ -42,6 +47,7 @@ export default function TwoFactorVerificationPage() {
     return () => clearInterval(timer);
   }, [challenge]);
 
+  // Input digit, tempel, kirim, dan kirim ulang.
   const handleChange = (index, value) => {
     if (!/^\d?$/.test(value)) return;
     setOtp(current => current.map((digit, i) => i === index ? value : digit));
@@ -63,6 +69,7 @@ export default function TwoFactorVerificationPage() {
     try {
       const result = await verifyTwoFactor(code);
       navigate(result.redirect, { replace: true, state: { message: challenge.purpose === 'password' ? 'Password berhasil dibuat.' : 'Pengaturan keamanan berhasil diperbarui.' } });
+    // 401 = sesi verifikasi habis, jadi form disembunyikan.
     } catch (err) {
       setError(err.message);
       setOtp(Array(6).fill(''));
@@ -89,6 +96,7 @@ export default function TwoFactorVerificationPage() {
       <div className="auth-heading"><p className="auth-eyebrow">VERIFIKASI KEAMANAN</p><h2>Verifikasi kode OTP</h2>
         {challenge && <p>Masukkan kode 6 digit yang dikirim ke <strong>{challenge.email}</strong> untuk {purposeCopy[challenge.purpose]}.</p>}
       </div>
+      {/* Tampilkan skeleton, lalu form hanya bila ada tantangan aktif. */}
       {loading && <Skeleton variant="text" label="Memuat verifikasi…" />}
       {challenge && <form onSubmit={handleSubmit} className="auth-form">
         <div className="auth-otp-boxes" onPaste={handlePaste} role="group" aria-label="Kode OTP 6 digit">

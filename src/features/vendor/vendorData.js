@@ -1,9 +1,12 @@
 import catalogEntries from '../interface/catalogEntries.json';
 
+// Format rupiah dan tanggal pendek.
 export const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
 export const shortDate = value => value ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value.slice(0, 10)}T00:00:00`)) : '—';
+// Ambil gambar contoh berdasarkan nama alat.
 const imageFor = title => catalogEntries.find(item => item.title === title)?.image || '';
 
+// Data awal untuk tampilan; sebagian halaman sudah memakai data backend sebagai gantinya.
 export const initialData = {
   catalog: [
     { id: 'ALT-001', name: 'Tenda Roder Transparan VIP 10x20m', category: 'Tenda & kanopi', stock: 4, price: 3200000, status: 'Aktif', description: 'Tenda transparan untuk pernikahan dan acara outdoor. Termasuk rangka dan pemasangan.', image: imageFor('Tenda Roder Transparan VIP 10x20m') },
@@ -38,6 +41,7 @@ export const initialData = {
   ],
 };
 
+// Konfigurasi tiap resource vendor: path, judul, kolom daftar, dan field form.
 const field = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 export const resources = {
   catalog: {
@@ -67,6 +71,7 @@ export const resources = {
   },
 };
 
+// Notifikasi contoh.
 export const initialNotifications = [
   { id: 1, title: 'Pesanan baru perlu dikonfirmasi', body: 'Rizky Ramadhan memesan Genset Silent Cummins untuk 25 November.', time: '10 menit lalu', path: '/vendor/pesanan/VND-8225', read: false },
   { id: 2, title: 'Pengiriman terjadwal besok', body: 'Siapkan perlengkapan untuk pesanan Bagas Arya Pratama.', time: '45 menit lalu', path: '/vendor/serah-terima/ST-1024', read: false },

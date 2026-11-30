@@ -9,12 +9,14 @@ import { useCheckoutKyc } from '../kyc/useCheckoutKyc';
 import Skeleton from '../../components/Skeleton';
 
 // An existing unpaid order is reviewed in the cart before entering payment again.
+// Pesanan belum dibayar yang ditinjau di keranjang sebelum masuk pembayaran.
 export default function CartPendingPayment({ orders }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const kyc = useCheckoutKyc();
   const [continueError, setContinueError] = useState('');
   const [state, setState] = useState({ loading: true, data: null, error: '' });
+  // Muat ringkasan tagihan.
   useEffect(() => {
     const lifecycle = new AbortController();
     api(`/api/customer/payments?orders=${encodeURIComponent(orders)}`)
@@ -22,6 +24,7 @@ export default function CartPendingPayment({ orders }) {
       .catch(error => { if (!lifecycle.signal.aborted) setState({ loading: false, data: null, error: error.message }); });
     return () => lifecycle.abort();
   }, [orders]);
+  // Bila semua tagihan berupa pelunasan, teksnya disesuaikan.
   const unpaid = state.data?.orders.filter(order => order.kind) || [];
   const settling = unpaid.length > 0 && unpaid.every(order => order.kind === 'pelunasan');
   return <section className="cart-card cart-pending-payment" aria-labelledby="cart-pending-title">

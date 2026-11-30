@@ -1,3 +1,4 @@
+/* Bilah tab berpil yang meluncur. */
 .vendoria-interface .rental-tabs-wrap{width:100%;display:flex;justify-content:center;padding-top:24px;min-height:78px}
 .vendoria-interface .rental-tabs-scroll{max-width:100%;overflow-x:auto;border-radius:999px;scrollbar-width:none}
 .vendoria-interface .rental-tabs-scroll::-webkit-scrollbar{display:none}
@@ -10,6 +11,7 @@
 .vendoria-interface .rental-panel-viewport{width:100%;overflow:hidden}
 .vendoria-interface .rental-tab-panel{width:100%;min-width:0}
 .vendoria-interface .rental-tab-panel:not([hidden]){animation:rental-content-slide .34s cubic-bezier(.22,1,.36,1) both}
+/* Animasi pergantian isi tab. */
 @keyframes rental-content-slide{from{opacity:0;transform:translateX(calc(32px * var(--rental-slide-direction,1)))}to{opacity:1;transform:translateX(0)}}
 @media(max-width:900px){.vendoria-interface .rental-guide-page [data-node-id='101:1239'],.vendoria-interface .rental-guide-page [data-name='Heading 1']{height:auto!important}.vendoria-interface .rental-guide-page [data-node-id='101:1214']{width:max-content!important;flex-wrap:nowrap!important;margin-inline:auto}}
 @media(max-width:540px){.vendoria-interface .rental-tabs-wrap{padding-top:8px;min-height:62px}.vendoria-interface .rental-tabs button{padding-inline:15px}.vendoria-interface .rental-guide-page{row-gap:0!important}}

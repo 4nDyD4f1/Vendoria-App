@@ -2,6 +2,7 @@ package com.vendoria.backend.auth;
 
 import jakarta.validation.constraints.*;
 
+// DTO klaim di admin.
 final class AdminClaimDtos {
   /** status: ditinjau | disetujui | ditolak | selesai ("diajukan" selalu tampil sebagai "ditinjau"). amount = DP pesanan; compensation = deposit untuk vendor (kerusakan) atau pengembalian ke customer (laporan customer). */
   record Claim(String id, String order, String customer, String vendor, String reason, String date, long amount,

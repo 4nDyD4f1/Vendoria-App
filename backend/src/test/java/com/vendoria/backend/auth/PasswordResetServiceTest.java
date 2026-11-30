@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.TooManyRequestsException;
 
 // Unit test murni: repository & mailer di-mock, jam palsu. Tidak mengirim email dan tidak menulis ke DB.
+// Unit test alur lupa kata sandi.
 class PasswordResetServiceTest {
 
 	private final AtomicLong now = new AtomicLong(1_000_000);
@@ -55,6 +56,7 @@ class PasswordResetServiceTest {
 		return HttpStatus.valueOf(((ResponseStatusException) t).getStatusCode().value());
 	}
 
+	// Email tak terdaftar dijawab sama tanpa mengirim email.
 	@Test
 	void emailTakTerdaftarDijawabSamaTanpaKirimEmail() {
 		service.requestOtp("hantu@mail.com"); // sama seperti email terdaftar: tidak ada galat
@@ -62,6 +64,7 @@ class PasswordResetServiceTest {
 		verify(mailer, never()).sendOtp(any(), any(), any());
 	}
 
+	// Kode 6 digit dan jeda kirim 60 detik.
 	@Test
 	void kodeEnamDigitDanCooldownEnamPuluhDetik() {
 		String kode = kirimDanAmbilKode();
@@ -74,6 +77,7 @@ class PasswordResetServiceTest {
 		assertDoesNotThrow(() -> service.requestOtp("budi@mail.com"));
 	}
 
+	// Maksimal 5 kali kirim per jam.
 	@Test
 	void maksimalLimaKaliKirimPerJam() {
 		for (int i = 0; i < PasswordResetService.MAX_SENDS_PER_HOUR; i++) {
@@ -85,6 +89,7 @@ class PasswordResetServiceTest {
 		assertDoesNotThrow(() -> service.requestOtp("budi@mail.com"));
 	}
 
+	// OTP hangus setelah 5 kali salah.
 	@Test
 	void otpHangusSetelahLimaKaliSalahWalauAkhirnyaBenar() {
 		String kode = kirimDanAmbilKode();
@@ -95,6 +100,7 @@ class PasswordResetServiceTest {
 		assertThrows(ResponseStatusException.class, () -> service.verifyOtp("budi@mail.com", kode));
 	}
 
+	// OTP kedaluwarsa setelah 10 menit.
 	@Test
 	void otpKedaluwarsaSetelahSepuluhMenit() {
 		String kode = kirimDanAmbilKode();
@@ -102,6 +108,7 @@ class PasswordResetServiceTest {
 		assertThrows(ResponseStatusException.class, () -> service.verifyOtp("budi@mail.com", kode));
 	}
 
+	// Alur lengkap sampai sandi berubah; token sekali pakai.
 	@Test
 	void alurLengkapOtpBenarTokenLaluPasswordBerubahTokenSekaliPakai() {
 		String kode = kirimDanAmbilKode();
@@ -117,6 +124,7 @@ class PasswordResetServiceTest {
 		verify(repo, times(1)).updatePassword(anyLong(), anyString());
 	}
 
+	// Token reset kedaluwarsa.
 	@Test
 	void resetTokenKedaluwarsa() {
 		String token = service.verifyOtp("budi@mail.com", kirimDanAmbilKode());
@@ -125,6 +133,7 @@ class PasswordResetServiceTest {
 		verify(repo, never()).updatePassword(anyLong(), anyString());
 	}
 
+	// Gagal kirim email tidak menahan user dengan cooldown.
 	@Test
 	void gagalKirimEmailTidakMenahanUserDenganCooldown() {
 		doThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "x")).when(mailer).sendOtp(any(), any(), any());

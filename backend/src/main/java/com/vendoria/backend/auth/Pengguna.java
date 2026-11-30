@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 @Table(name = "pengguna")
 public class Pengguna {
 
+	// Primary key, dibuat otomatis oleh database.
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	@Column(name = "user_id")
@@ -23,14 +24,18 @@ public class Pengguna {
 
 	private String email;
 
+	// Nomor telepon; null untuk akun yang dibuat lewat Google.
 	@Column(name = "no_telp")
 	private String noTelp;
 
+	// Hash BCrypt, bukan kata sandi asli.
 	@Column(name = "password_hash")
 	private String passwordHash;
 
+	// Peran: "customer", "vendor", atau "admin".
 	private String role;
 
+	// Status verifikasi identitas (KYC).
 	@Column(name = "status_verifikasi")
 	private String statusVerifikasi = "belum_diverifikasi";
 
@@ -49,9 +54,11 @@ public class Pengguna {
 	@Column(name = "catatan_admin")
 	private String catatanAdmin;
 
+	// false = kata sandi acak buatan sistem (akun Google); null = akun lama yang belum diketahui.
 	@Column(name = "password_dibuat")
 	private Boolean passwordDibuat = true;
 
+	// Apakah login dua langkah lewat email aktif.
 	@Column(name = "two_factor_email")
 	private boolean twoFactorEmail;
 
@@ -60,9 +67,11 @@ public class Pengguna {
 
 	static final String AKTIF = "Aktif";
 
+	// Constructor kosong yang diwajibkan JPA.
 	protected Pengguna() {
 	}
 
+	// Factory akun administrator (tanpa nomor telepon).
 	static Pengguna admin(String nama, String email, String passwordHash, String status, String catatan) {
 		Pengguna p = new Pengguna(nama, email, null, passwordHash, "admin");
 		p.statusAkun = status;
@@ -78,6 +87,7 @@ public class Pengguna {
 		return p;
 	}
 
+	// Constructor dasar yang dipakai pendaftaran biasa.
 	Pengguna(String nama, String email, String noTelp, String passwordHash, String role) {
 		this.nama = nama;
 		this.email = email;
@@ -86,6 +96,7 @@ public class Pengguna {
 		this.role = role;
 	}
 
+	// Getter saja: perubahan data dilakukan lewat query update di repository.
 	public Long getUserId() { return userId; }
 	public String getNama() { return nama; }
 	public String getEmail() { return email; }

@@ -16,6 +16,7 @@ import {
   updateVendorPassword,
 } from './vendorSettingsApi';
 
+// Form data pemilik akun.
 function OwnerSettingsForm({ data, onSaved, notify }) {
   const { refreshUser } = useAuth();
   const { owner, business } = data;
@@ -37,6 +38,7 @@ function OwnerSettingsForm({ data, onSaved, notify }) {
     setFormError('');
   };
 
+  // Simpan data pemilik.
   const submit = async event => {
     event.preventDefault();
     if (pending.current) return;
@@ -154,6 +156,7 @@ function OwnerSettingsForm({ data, onSaved, notify }) {
   </>;
 }
 
+// Form profil bisnis.
 function BusinessSettingsForm({ data, onSaved, notify }) {
   const { owner, business } = data;
   const initial = {
@@ -174,6 +177,7 @@ function BusinessSettingsForm({ data, onSaved, notify }) {
     setFormError('');
   };
 
+  // Simpan profil bisnis.
   const submit = async event => {
     event.preventDefault();
     if (pending.current) return;
@@ -271,6 +275,7 @@ function BusinessSettingsForm({ data, onSaved, notify }) {
   </>;
 }
 
+// Halaman keamanan: kata sandi dan autentikasi 2 langkah.
 function SecuritySettings({ notify }) {
   const navigate = useNavigate();
   const flash = useLocation().state?.message;
@@ -299,8 +304,10 @@ function SecuritySettings({ notify }) {
   }
   if (!security) return <Skeleton variant="detail" label="Memuat pengaturan keamanan…" />;
 
+  // Belum pernah membuat kata sandi (mis. akun Google): formnya "buat", bukan "ganti".
   const create = security.password_dibuat !== true;
 
+  // Simpan kata sandi.
   const submitPassword = async event => {
     event.preventDefault();
     if (pending.current) return;
@@ -335,6 +342,7 @@ function SecuritySettings({ notify }) {
     }
   };
 
+  // Nyalakan atau matikan 2FA.
   const toggleTwoFactor = async () => {
     if (pending.current) return;
     pending.current = true;
@@ -436,6 +444,7 @@ function SecuritySettings({ notify }) {
   </>;
 }
 
+// Pemilih halaman pengaturan vendor sesuai nama halaman.
 export default function VendorSettings({ page, onLoaded, notify }) {
   const { user } = useAuth();
   const [result, setResult] = useState({ data: null, error: '' });

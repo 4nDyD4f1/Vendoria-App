@@ -1,4 +1,5 @@
 /* Beranda: katalog pilihan dari database dan kartu artikel; halaman artikel. */
+/* Penyesuaian khusus node beranda dari desain. */
 .vendoria-interface [data-node-id='84:3566']{height:auto!important}
 .vendoria-interface [data-node-id='84:3567']{height:auto!important}
 .vendoria-interface [data-node-id='84:3769']{justify-content:center;height:auto;width:100%}
@@ -22,6 +23,7 @@
 @media(hover:hover) and (pointer:fine){.vendoria-interface .home-article:hover{transform:translateY(-5px);border-color:#d9c3b2;box-shadow:0 16px 32px -12px #3a2a2133,0 5px 12px #3a2a210a}}
 @media(prefers-reduced-motion:reduce){.vendoria-interface .home-article{transition:none}.vendoria-interface .home-article:hover{transform:none}}
 
+/* Halaman teks seperti artikel blog. */
 .vendoria-interface .page-wrap{width:100%;max-width:960px;margin:0 auto;padding:24px 24px 64px;color:#3a2a21}
 .vendoria-interface .page-breadcrumb{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#6f6058;margin-bottom:24px}
 .vendoria-interface .page-breadcrumb a:hover{text-decoration:underline}
@@ -38,5 +40,6 @@
 .vendoria-interface .blog-article .blog-intro{font-size:15px}
 .vendoria-interface .blog-article ul{list-style:disc;padding-left:20px;margin-top:8px}
 
+/* Penyesuaian layar kecil. */
 @media(max-width:900px){.vendoria-interface .home-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.vendoria-interface .home-products{grid-template-columns:minmax(0,1fr)}.vendoria-interface .home-chips{border-radius:18px}.vendoria-interface .page-wrap{padding-inline:16px}}

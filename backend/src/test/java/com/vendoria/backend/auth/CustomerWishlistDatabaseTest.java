@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests; all customer, vendor, category, item and wishlist fixtures roll back. */
+// Test integrasi database untuk wishlist.
 @SpringBootTest
 @Transactional
 class CustomerWishlistDatabaseTest {
@@ -27,6 +28,7 @@ class CustomerWishlistDatabaseTest {
     JdbcTemplate jdbc; MockMvc mvc;
     long customer,other,vendorUser,admin,vendor,category,first,second;
     String token;
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc=new JdbcTemplate(source);token=UUID.randomUUID().toString();
         mvc=MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r->{r.setRemoteAddr(token);return r;})).build();
@@ -42,6 +44,7 @@ class CustomerWishlistDatabaseTest {
     ResultActions save(long user,long item) throws Exception { return mvc.perform(mutation("PUT",user,item)); }
     ResultActions list(long user) throws Exception { return mvc.perform(get("/api/customer/wishlist").session(session(user))); }
 
+    // Semua operasi butuh login sebagai customer aktif.
     @Test void authenticationAndActiveCustomerRoleAreRequiredForEveryOperation() throws Exception {
         mvc.perform(get("/api/customer/wishlist")).andExpect(status().isUnauthorized());
         mvc.perform(put("/api/customer/wishlist/"+first).header("X-Wishlist-Request","1")).andExpect(status().isUnauthorized());
@@ -53,12 +56,14 @@ class CustomerWishlistDatabaseTest {
         list(customer).andExpect(status().isForbidden());save(customer,first).andExpect(status().isForbidden());
         list(Long.MAX_VALUE).andExpect(status().isUnauthorized());
     }
+    // Daftar kosong tidak membuat baris; pemilik diambil dari sesi.
     @Test void listsEmptyWithoutCreatingRecordsAndBindsOwnerFromSession() throws Exception {
         mvc.perform(get("/api/customer/wishlist").param("user_id",String.valueOf(other)).session(session(customer)))
             .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
             .andExpect(jsonPath("$.userId").value(String.valueOf(customer))).andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.limit").value(200));
         assertEquals(0,jdbc.queryForObject("select count(*) from wishlist where user_id=?",Integer.class,customer));
     }
+    // Simpan aman diulang dan memakai ID, bukan nama alat.
     @Test void persistentSaveIsIdempotentAndUsesIdsRatherThanItemNames() throws Exception {
         save(customer,first).andExpect(status().isNoContent());
         var initial=jdbc.queryForMap("select * from wishlist where user_id=? and item_id=?",customer,first);
@@ -72,6 +77,7 @@ class CustomerWishlistDatabaseTest {
         mvc.perform(mutation("DELETE",customer,first)).andExpect(status().isNoContent());
         assertEquals(1,service.list(other).items().size());assertEquals(1,service.list(customer).items().size());
     }
+    // Harga, nama, dan stok diambil dari katalog terkini.
     @Test void catalogPriceNameAndStockAreRefreshedInsteadOfUsingClientSnapshots() throws Exception {
         mvc.perform(mutation("PUT",customer,first).contentType(MediaType.APPLICATION_JSON).content("{\"user_id\":"+other+",\"price\":1,\"name\":\"Spoofed\"}"))
             .andExpect(status().isNoContent());
@@ -80,6 +86,7 @@ class CustomerWishlistDatabaseTest {
         assertEquals("Identical names",jdbc.queryForObject("select nama_saat_disimpan from wishlist where user_id=? and item_id=?",String.class,customer,first));
         assertTrue(service.list(other).items().isEmpty());
     }
+    // Alat tak tersedia mempertahankan nama lama tanpa membocorkan perubahan privat.
     @Test void unavailableItemsKeepPreviouslyPublicNameButDoNotExposePrivateUpdates() throws Exception {
         save(customer,first).andExpect(status().isNoContent());
         jdbc.update("update item set status='arsip',nama_barang='Private renamed draft',deskripsi_barang='Private secret' where item_id=?",first);
@@ -90,6 +97,7 @@ class CustomerWishlistDatabaseTest {
         mvc.perform(mutation("DELETE",customer,first)).andExpect(status().isNoContent());
         assertTrue(service.list(customer).items().isEmpty());
     }
+    // Alat dari vendor ditangguhkan, nonaktif, atau habis stok tak bisa disimpan.
     @Test void suspendedVendorsInactiveOwnersAndOutOfStockRecordsCannotBeNewlySaved() throws Exception {
         jdbc.update("update item set stok_total=0 where item_id=?",first);save(customer,first).andExpect(status().isNotFound());
         jdbc.update("update item set stok_total=1 where item_id=?",first);
@@ -97,6 +105,7 @@ class CustomerWishlistDatabaseTest {
         jdbc.update("update vendor set status_aktif=true where vendor_id=?",vendor);
         jdbc.update("update pengguna set status_akun='Nonaktif' where user_id=?",vendorUser);save(customer,first).andExpect(status().isNotFound());
     }
+    // Permintaan tanpa header, tidak valid, atau lintas akun tidak menulis apa pun.
     @Test void missingInvalidAndCrossAccountMutationRequestsCannotWrite() throws Exception {
         save(customer,Long.MAX_VALUE).andExpect(status().isNotFound());save(customer,0).andExpect(status().isBadRequest());
         mvc.perform(put("/api/customer/wishlist/invalid").session(session(customer))).andExpect(status().isBadRequest());
@@ -106,6 +115,7 @@ class CustomerWishlistDatabaseTest {
         mvc.perform(mutation("PUT",customer,first).header("Origin","https://untrusted.example")).andExpect(status().isForbidden());
         assertTrue(service.list(customer).items().isEmpty());assertTrue(service.list(other).items().isEmpty());
     }
+    // Batas per akun: simpan ulang tetap boleh; hapus dulu sebelum menambah lagi.
     @Test void perAccountLimitAllowsIdempotentRetriesAndRemovalBeforeAddingAnotherItem() throws Exception {
         var ids=jdbc.queryForList("insert into item(vendor_id,kategori_id,nama_barang,harga_sewa_per_hari,stok_total) select ?,?,'Cap fixture '||n,10,1 from generate_series(1,201) n returning item_id",Long.class,vendor,category);
         for(long id:ids.subList(0,200)) jdbc.update("insert into wishlist(user_id,item_id,nama_saat_disimpan) values (?,?,'Cap fixture')",customer,id);
@@ -115,6 +125,7 @@ class CustomerWishlistDatabaseTest {
         save(customer,ids.getLast()).andExpect(status().isNoContent());save(other,ids.getLast()).andExpect(status().isNoContent());
         assertEquals(200,service.list(customer).items().size());
     }
+    // Menghapus alat atau akun hanya membersihkan baris terkait.
     @Test void deletingItemsOrAccountsCleansOnlyTheirOwnForeignKeyRecords() throws Exception {
         save(customer,first).andExpect(status().isNoContent());save(other,first).andExpect(status().isNoContent());save(other,second).andExpect(status().isNoContent());
         jdbc.update("delete from pengguna where user_id=?",customer);

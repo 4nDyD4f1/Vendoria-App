@@ -18,12 +18,14 @@ const payoutActions = {
   Diproses: [['gagal', 'Tandai gagal', 'danger'], ['dibatalkan', 'Batalkan', 'secondary'], ['berhasil', 'Tandai berhasil', 'primary']],
 };
 
+// Modal detail/proses satu pencairan.
 function PayoutModal({ record, process, onClose, onDecided }) {
   const [reference, setReference] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const actions = process ? payoutActions[record.status] || [] : [];
+  // Kirim perubahan status; referensi hanya disertakan saat menandai berhasil.
   const decide = async status => {
     if (pending.current) return;
     if (status === 'berhasil' && !reference.trim()) { setError('Referensi transfer wajib diisi untuk menandai berhasil.'); return; }
@@ -31,6 +33,7 @@ function PayoutModal({ record, process, onClose, onDecided }) {
     try { onDecided(await decidePayout(record.id, status, status === 'berhasil' ? reference.trim() : undefined), status); }
     catch (reason) { setError(reason.message); pending.current = false; setBusy(false); }
   };
+  // Rincian biaya, rekening tujuan, dan tombol aksi.
   return <Modal title={`${actions.length ? 'Proses' : 'Detail'} pencairan ${record.id}`} onClose={onClose}>
     <div className="kyc-review-summary"><Status>{record.status}</Status></div>
     <dl className="kyc-details">
@@ -50,6 +53,7 @@ function PayoutModal({ record, process, onClose, onDecided }) {
   </Modal>;
 }
 
+// Halaman pencairan dana vendor.
 export default function AdminPayoutsPage({ segments, onLoaded }) {
   const navigate = useNavigate();
   const [payouts, setPayouts] = useState(null);
@@ -64,6 +68,7 @@ export default function AdminPayoutsPage({ segments, onLoaded }) {
   const [notice, setNotice] = useState('');
   const routeId = segments[1]?.replace(/^PCR-/i, '');
 
+  // Muat daftar pencairan.
   useEffect(() => {
     const lifecycle = new AbortController();
     listPayouts().then(value => { if (!lifecycle.signal.aborted) { setPayouts(value); setError(''); onLoaded(value); } })
@@ -71,6 +76,7 @@ export default function AdminPayoutsPage({ segments, onLoaded }) {
     return () => { lifecycle.abort(); };
   }, [refresh, onLoaded]);
 
+  // Pencarian, filter, paginasi, dan penjumlahan per status.
   const keyword = search.trim().toLowerCase();
   const filtered = (payouts || []).filter(item => (!status || item.status === status) && (!keyword || [item.id, item.order, item.vendor, item.reference || ''].some(value => value.toLowerCase().includes(keyword))));
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / size)));
@@ -82,8 +88,10 @@ export default function AdminPayoutsPage({ segments, onLoaded }) {
   if (segments[1] && (!/^[0-9]+$/.test(routeId) || segments[2])) return <Navigate to="/admin/laporan/pencairan" replace />;
   if (!selected && routeId && payouts && !record) return <Navigate to="/admin/laporan/pencairan" replace />;
   const close = () => { setSelected(null); setProcessing(false); if (routeId) navigate('/admin/laporan/pencairan', { replace: true }); };
+  // Ekspor hasil yang sedang tersaring ke CSV.
   const exportCsv = () => downloadCsv('laporan-pencairan-vendoria.csv', [['No. pencairan', 'No. pesanan', 'Vendor', 'Dana ditransfer', 'Total sewa', 'Biaya platform', 'Potongan klaim', 'Deposit jaminan', 'Status', 'Referensi transfer', 'Tanggal pengajuan', 'Tanggal dicairkan', 'Diproses oleh'], ...filtered.map(item => [item.id, item.order, item.vendor, item.amount, item.gross, item.fee, item.claimDeduction, item.deposit, item.status, item.reference, item.requestedAt, item.paidAt, item.processedBy])]);
 
+  // Tampilan: ringkasan, daftar, refund customer, dan modal.
   return <div className="admin-kyc">
     <PageHeading title="Pencairan dana" description="Proses pencairan dana vendor dari pesanan yang selesai: mulai proses, catat referensi transfer, lalu tandai berhasil."><button className="v-button v-button-secondary" type="button" disabled={!filtered.length} onClick={exportCsv}><Download size={16} />Unduh CSV</button></PageHeading>
     {notice && <p className="kyc-notice" role="status">{notice}</p>}

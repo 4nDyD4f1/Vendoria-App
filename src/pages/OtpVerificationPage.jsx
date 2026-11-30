@@ -5,10 +5,13 @@ import AuthLayout from '../components/AuthLayout';
 import { StepIndicator } from './ForgotPasswordPage';
 import { api } from '../api';
 
+// Jeda kirim ulang dan format menit:detik.
 const RESEND_SECONDS = 60;
 const formatTime = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
+// Langkah 2 pemulihan akun: memasukkan 6 digit OTP.
 const OtpVerificationPage = () => {
+  // Satu elemen state untuk tiap kotak digit; inputRefs dipakai memindahkan fokus.
   const [otp, setOtp] = useState(Array(6).fill(''));
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -16,6 +19,7 @@ const OtpVerificationPage = () => {
   const [resending, setResending] = useState(false);
   const inputRefs = useRef([]);
   const navigate = useNavigate();
+  // Email dibawa dari halaman sebelumnya lewat state router.
   const email = useLocation().state?.email;
 
   // Hitung mundur sebelum kode boleh dikirim ulang (sama dengan jeda 60 dtk di backend).
@@ -36,6 +40,7 @@ const OtpVerificationPage = () => {
   // Dibuka langsung tanpa melalui /forgot-password: tidak tahu email mana yang diverifikasi
   if (!email) return <Navigate to="/forgot-password" replace />;
 
+  // Hanya menerima satu angka, lalu fokus maju ke kotak berikutnya.
   const handleChange = (index, value) => {
     if (!/^\d?$/.test(value)) return;
     const newOtp = [...otp];
@@ -46,12 +51,14 @@ const OtpVerificationPage = () => {
     }
   };
 
+  // Backspace pada kotak kosong mundur ke kotak sebelumnya.
   const handleKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !otp[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
     }
   };
 
+  // Menempel kode: ambil angkanya saja (maks 6) dan sebar ke tiap kotak.
   const handlePaste = (e) => {
     e.preventDefault();
     const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
@@ -64,6 +71,7 @@ const OtpVerificationPage = () => {
     inputRefs.current[nextIndex]?.focus();
   };
 
+  // Verifikasi kode; berhasil menghasilkan token untuk halaman reset, gagal mengosongkan kotak.
   const handleSubmit = async (e) => {
     e.preventDefault();
     const code = otp.join('');
@@ -86,6 +94,7 @@ const OtpVerificationPage = () => {
     }
   };
 
+  // Minta kode baru dan mulai ulang hitung mundur.
   const handleResend = async () => {
     setError('');
     setInfo('');
@@ -107,6 +116,7 @@ const OtpVerificationPage = () => {
       <div className="auth-content">
         <StepIndicator currentStep={2} />
         <div className="auth-heading"><p className="auth-eyebrow">PEMULIHAN AKUN</p><h2>Verifikasi kode OTP</h2><p>Jika email terdaftar, kode 6 digit sudah dikirim. Masukkan kode untuk <strong>{email}</strong>.</p></div>
+        {/* Form kotak OTP. */}
         <form onSubmit={handleSubmit} className="auth-form">
           <div className="auth-otp-boxes" onPaste={handlePaste} role="group" aria-label="Kode OTP 6 digit">
             {otp.map((digit, index) => <input key={index} ref={(el) => (inputRefs.current[index] = el)} type="text" inputMode="numeric" autoComplete={index === 0 ? 'one-time-code' : 'off'} maxLength={1} value={digit} onChange={(e) => handleChange(index, e.target.value)} onKeyDown={(e) => handleKeyDown(index, e)} aria-label={`Digit OTP ${index + 1}`} className="auth-input" />)}

@@ -26,10 +26,13 @@ class VendorPayoutService {
   private final BigDecimal feePercent;
   /** Pesanan yang bisa dicairkan (satu parameter: vendor_id): selesai, sewanya lunas, tanpa klaim aktif (ditahan sampai admin memutuskan), belum punya pencairan berlaku, bersih > 0. */
   private final String eligible;
+  // Persentase biaya platform diambil dari konfigurasi dan divalidasi saat start.
   VendorPayoutService(JdbcTemplate jdbc,@Value("${app.payout.fee-percent:6}") BigDecimal feePercent) {
     if(feePercent.signum()<0 || feePercent.compareTo(BigDecimal.valueOf(100))>0) throw new IllegalArgumentException("app.payout.fee-percent harus 0-100");
     this.jdbc=jdbc; this.feePercent=feePercent;
+    // Rumus biaya platform dalam SQL: persen dari (total sewa dikurangi potongan klaim), dibulatkan.
     String fee="round(greatest(p.total_biaya_sewa-c.potongan,0)*"+feePercent.toPlainString()+"/100,0)"; // persen dari konfigurasi, bukan input pengguna
+    // Query pesanan layak cair; c = potongan refund klaim, h = deposit hangus untuk vendor.
     this.eligible="""
         select p.order_id,p.vendor_id,p.total_biaya_sewa as kotor,%1$s as biaya,c.potongan,h.hangus,p.total_biaya_sewa-%1$s-c.potongan+h.hangus as bersih
         from pemesanan p
@@ -42,6 +45,7 @@ class VendorPayoutService {
         """.formatted(fee,OrderMoney.FORFEITED,OrderMoney.HELD_DEPOSIT,OrderMoney.SETTLED);
   }
 
+  // Status rekening vendor.
   @Transactional(readOnly=true)
   AccountState account(Long actorId) {
     Long vendorId=vendor(actorId,false);
@@ -49,13 +53,16 @@ class VendorPayoutService {
   }
 
   /** Mengganti rekening tidak mengubah pencairan yang sudah diajukan (rekening tujuan disalin saat diajukan). */
+  // Simpan/ganti rekening.
   @Transactional
   AccountState saveAccount(Long actorId,AccountInput input) {
     Long vendorId=vendor(actorId,true);
     if(vendorId==null) throw new ResponseStatusException(HttpStatus.CONFLICT,"Simpan profil bisnis lebih dulu sebelum menautkan rekening");
+    // Nama pemilik rekening harus cocok dengan nama akun atau nama bisnis.
     var names=jdbc.queryForList("select u.nama as pemilik,v.nama_vendor as bisnis from vendor v join pengguna u on u.user_id=v.user_id where v.vendor_id=?",vendorId).getFirst();
     if(!normalize(input.owner()).equals(normalize((String)names.get("pemilik"))) && !normalize(input.owner()).equals(normalize((String)names.get("bisnis"))))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Nama pemilik rekening harus sama dengan nama akun ("+names.get("pemilik")+") atau nama bisnis ("+names.get("bisnis")+")");
+    // Upsert: satu rekening per vendor.
     jdbc.update("""
         insert into rekening_vendor(vendor_id,bank,nomor_rekening,nama_pemilik) values (?,?,?,?)
         on conflict (vendor_id) do update set bank=excluded.bank,nomor_rekening=excluded.nomor_rekening,nama_pemilik=excluded.nama_pemilik,updated_at=now()
@@ -64,6 +71,7 @@ class VendorPayoutService {
   }
 
   // shortcut: maks 500 pencairan terbaru tanpa paging server, filter di frontend; upgrade bila pencairan vendor > 500.
+  // Riwayat pencairan dan ringkasan dana yang bisa dicairkan.
   @Transactional(readOnly=true)
   Listing list(Long actorId) {
     VendorBusinessPolicy.requireReady(jdbc,actorId,false);
@@ -78,6 +86,7 @@ class VendorPayoutService {
     return new Listing(new AccountState(true,findAccount(vendorId)),available(vendorId),items);
   }
 
+  // Menjumlahkan dana dari seluruh pesanan layak cair.
   Available available(Long vendorId) {
     if(vendorId==null) return new Available(0,0,0,0,0,feePercent.doubleValue(),0);
     var sum=jdbc.queryForMap("select coalesce(sum(kotor),0) as kotor,coalesce(sum(biaya),0) as biaya,coalesce(sum(potongan),0) as potongan,coalesce(sum(hangus),0) as hangus,coalesce(sum(bersih),0) as bersih,count(*) as jumlah from ("+eligible+") e",vendorId);
@@ -86,6 +95,7 @@ class VendorPayoutService {
   }
 
   /** Cairkan dana: ajukan pencairan untuk seluruh pesanan yang memenuhi syarat sekaligus. */
+  // Ajukan pencairan.
   @Transactional
   Requested request(Long actorId) {
     VendorBusinessPolicy.requireReady(jdbc,actorId,true);
@@ -95,8 +105,10 @@ class VendorPayoutService {
     var bank=jdbc.queryForList("select bank,nomor_rekening,nama_pemilik from rekening_vendor where vendor_id=?",vendorId);
     if(bank.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Tautkan rekening pencairan di Profil bisnis terlebih dahulu");
     var row=bank.getFirst();
+    // Nilai total dihitung sebelum baris pencairan dibuat.
     long amount=available(vendorId).amount();
     try {
+      // Satu baris pencairan per pesanan, rekening tujuan disalin sebagai snapshot.
       int orders=jdbc.update("""
           insert into pencairan_dana(order_id,vendor_id,jumlah,jumlah_kotor,biaya_platform,persen_biaya,potongan_klaim,bank,nomor_rekening,nama_pemilik)
           select e.order_id,e.vendor_id,e.bersih,e.kotor,e.biaya,?,e.potongan,?,?,? from ("""+eligible+") e",
@@ -108,11 +120,13 @@ class VendorPayoutService {
     }
   }
 
+  // Rekening vendor dengan nomor disamarkan.
   private Account findAccount(long vendorId) {
     var rows=jdbc.query("select bank,nomor_rekening,nama_pemilik from rekening_vendor where vendor_id=?",
         (rs,n)->new Account(rs.getString(1),mask(rs.getString(2)),rs.getString(3)),vendorId);
     return rows.isEmpty()?null:rows.getFirst();
   }
+  // Mengubah baris menjadi DTO pencairan.
   private static Payout payout(ResultSet rs,int n) throws SQLException {
     String number=rs.getString("nomor_rekening");
     return new Payout("PCR-"+rs.getLong("pencairan_id"),rs.getString("kode_pemesanan"),rs.getBigDecimal("jumlah").longValue(),rs.getString("status"),
@@ -124,12 +138,14 @@ class VendorPayoutService {
   static long deposit(ResultSet rs) throws SQLException {
     return rs.getBigDecimal("jumlah").subtract(rs.getBigDecimal("kotor")).add(rs.getBigDecimal("biaya_platform")).add(rs.getBigDecimal("potongan_klaim")).longValue();
   }
+  // Pembantu: format waktu, penyamaran nomor, dan normalisasi nama (spasi dan huruf besar diabaikan).
   private static String iso(Timestamp t) { return t==null?null:t.toInstant().toString(); }
   /** 8830-•••••-7992: 4 digit awal dan 4 digit akhir. */
   static String mask(String number) { return RefundAccountService.mask(number); }
   private static String normalize(String name) { return name.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT); }
 
   /** vendor_id akun vendor aktif; null bila profil bisnis belum dibuat. */
+  // Harus vendor aktif.
   private Long vendor(Long id,boolean lock) {
     if(id==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
     var users=jdbc.queryForList("select role,status_akun from pengguna where user_id=?"+(lock?" for update":""),id);

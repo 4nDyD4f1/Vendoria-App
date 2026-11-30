@@ -24,9 +24,11 @@ class AdminCatalogService {
 
   // shortcut: tanpa paging server (maks 500 terbaru), filter & halaman di frontend; upgrade bila alat > 500.
   @Transactional(readOnly=true)
+  // Daftar alat semua vendor.
   List<Item> list(Long actorId) { admin(actorId,false); return jdbc.query(SELECT+"order by i.item_id desc limit 500",AdminCatalogService::item); }
 
   @Transactional
+  // Kunci baris alat lalu ubah statusnya.
   Item changeStatus(Long actorId,Long id,StatusChange change) {
     admin(actorId,true);
     if(jdbc.queryForList("select item_id from item where item_id=? for update",Long.class,id).isEmpty())
@@ -35,10 +37,12 @@ class AdminCatalogService {
     return jdbc.queryForObject(SELECT+"where i.item_id=?",AdminCatalogService::item,id);
   }
 
+  // Mengubah baris menjadi DTO.
   private static Item item(ResultSet rs,int n) throws SQLException {
     return new Item(rs.getString("item_id"),rs.getString("nama_barang"),rs.getString("nama_vendor"),rs.getString("nama_kategori"),
         rs.getBigDecimal("harga_sewa_per_hari"),rs.getInt("stok_total"),rs.getString("status"),rs.getString("deskripsi_barang"));
   }
+  // Hanya administrator aktif.
   private void admin(Long id,boolean lock) {
     if(id==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
     var rows=jdbc.queryForList("select role,status_akun from pengguna where user_id=?"+(lock?" for update":""),id);

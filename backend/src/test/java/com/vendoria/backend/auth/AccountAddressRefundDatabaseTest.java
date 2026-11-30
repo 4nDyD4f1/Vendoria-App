@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL API tests for /api/account/addresses, /refund-accounts and /refunds; every fixture row rolls back. */
+// Test integrasi database untuk alamat acara dan rekening refund.
 @SpringBootTest
 @Transactional
 class AccountAddressRefundDatabaseTest {
@@ -29,6 +30,7 @@ class AccountAddressRefundDatabaseTest {
   private long me,other,vendorUser;
   private String token;
   private static final String ADDR="/api/account/addresses",BANK="/api/account/refund-accounts";
+  // Menyiapkan data uji sebelum tiap test.
   @BeforeEach void setup() {
     jdbc=new JdbcTemplate(source); token=UUID.randomUUID().toString().substring(0,8);
     mvc=MockMvcBuilders.webAppContextSetup(context).build();
@@ -45,6 +47,7 @@ class AccountAddressRefundDatabaseTest {
     return jdbc.queryForObject("select max(alamat_id) from alamat_acara where user_id=?",Long.class,user);
   }
 
+  // Hanya customer aktif yang bisa memakai data akunnya.
   @Test void onlyActiveCustomersCanUseTheirAccountData() throws Exception {
     for(String url:new String[]{ADDR,BANK,"/api/account/refunds"}) mvc.perform(get(url)).andExpect(status().isUnauthorized());
     mvc.perform(get(ADDR).session(as(vendorUser))).andExpect(status().isForbidden());
@@ -52,6 +55,7 @@ class AccountAddressRefundDatabaseTest {
     jdbc.update("update pengguna set status_akun='Nonaktif' where user_id=?",me);
     mvc.perform(get(ADDR).session(as(me))).andExpect(status().isForbidden());
   }
+  // Alamat pertama menjadi utama; penanda utama berpindah tanpa pernah ada dua.
   @Test void firstAddressBecomesPrimaryAndPrimaryMovesWithoutEverHavingTwo() throws Exception {
     long a=addAddress(me,"Gedung A",false), b=addAddress(me,"Gedung B",false);
     assertTrue(jdbc.queryForObject("select utama from alamat_acara where alamat_id=?",Boolean.class,a));
@@ -62,6 +66,7 @@ class AccountAddressRefundDatabaseTest {
     mvc.perform(json(put(ADDR+"/"+b),me,addr("Gedung B baru",false))).andExpect(status().isOk()).andExpect(jsonPath("$.primary").value(true)); // tidak bisa dicabut
     mvc.perform(get(ADDR).session(as(me))).andExpect(jsonPath("$[0].name").value("Gedung B baru")).andExpect(jsonPath("$[1].name").value("Gedung A"));
   }
+  // Menghapus alamat utama menaikkan yang lain; data orang lain tidak terlihat.
   @Test void deletingThePrimaryPromotesAnotherAndRowsOfOthersAreInvisible() throws Exception {
     long a=addAddress(me,"Gedung A",false), b=addAddress(me,"Gedung B",false), c=addAddress(other,"Milik Orang Lain",false);
     mvc.perform(delete(ADDR+"/"+a).session(as(me))).andExpect(status().isNoContent());
@@ -71,6 +76,7 @@ class AccountAddressRefundDatabaseTest {
     assertEquals("Milik Orang Lain",jdbc.queryForObject("select nama_venue from alamat_acara where alamat_id=?",String.class,c));
     mvc.perform(get(ADDR).session(as(me))).andExpect(jsonPath("$.length()").value(1));
   }
+  // Validasi input alamat dan batas jumlah.
   @Test void validatesAddressInputAndCapsTheCount() throws Exception {
     mvc.perform(json(post(ADDR),me,"{\"name\":\" \",\"address\":\"x\"}")).andExpect(status().isBadRequest());
     mvc.perform(json(post(ADDR),me,"{\"name\":\"x\",\"address\":\""+"a".repeat(501)+"\"}")).andExpect(status().isBadRequest());
@@ -78,6 +84,7 @@ class AccountAddressRefundDatabaseTest {
     for(int i=1;i<AccountAddressService.MAX;i++) addAddress(me,"Alamat "+i,false);
     mvc.perform(json(post(ADDR),me,addr("Kelebihan",false))).andExpect(status().isBadRequest());
   }
+  // Nomor rekening disamarkan, tak pernah dikirim utuh, dan nama pemilik harus cocok.
   @Test void refundAccountIsMaskedNeverReturnsFullNumberAndRequiresMatchingOwner() throws Exception {
     String body="{\"bank\":\"BCA\",\"number\":\"8830 1234 5 7992\",\"owner\":\"bagas arya  pratama\"}"; // spasi dan huruf besar-kecil dinormalkan
     mvc.perform(json(post(BANK),me,body)).andExpect(status().isCreated()).andExpect(jsonPath("$.masked").value("8830-•••••-7992"))
@@ -90,6 +97,7 @@ class AccountAddressRefundDatabaseTest {
     mvc.perform(json(post(BANK),me,"{\"bank\":\"Mandiri\",\"number\":\"1234567890\",\"owner\":\"Bagas Arya Pratama\"}")).andExpect(status().isCreated()).andExpect(jsonPath("$.primary").value(false));
     mvc.perform(get(BANK).session(as(other))).andExpect(jsonPath("$.length()").value(0));
   }
+  // Validasi rekening refund dan batas jumlah.
   @Test void refundAccountValidationAndCap() throws Exception {
     String owner="Orang Lain";
     mvc.perform(json(post(BANK),other,"{\"bank\":\"XYZ\",\"number\":\"1234567890\",\"owner\":\""+owner+"\"}")).andExpect(status().isBadRequest());
@@ -98,6 +106,7 @@ class AccountAddressRefundDatabaseTest {
     mvc.perform(json(post(BANK),other,"{\"bank\":\"BNI\",\"number\":\"2000000000\",\"owner\":\""+owner+"\"}")).andExpect(status().isBadRequest());
     assertEquals(1,jdbc.queryForObject("select count(*) from rekening_refund where user_id=? and utama",Integer.class,other));
   }
+  // Riwayat refund hanya memuat pesanan milik sendiri.
   @Test void refundHistoryListsOnlyOwnOrdersRefunds() throws Exception {
     long vendor=jdbc.queryForObject("insert into vendor(user_id,nama_vendor) values (?,'Bisnis Fixture') returning vendor_id",Long.class,vendorUser);
     long mine=jdbc.queryForObject("insert into pemesanan(user_id,vendor_id,kode_pemesanan,tanggal_mulai_sewa,tanggal_selesai_sewa) values (?,?,?,current_date,current_date+1) returning order_id",Long.class,me,vendor,"M-"+token);

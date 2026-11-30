@@ -14,11 +14,13 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import VendorListPage from './pages/VendorListPage';
 import { AuthProvider, useAuth } from './AuthContext';
 import Skeleton from './components/Skeleton';
+// Halaman besar dimuat belakangan (code splitting) agar bundel awal kecil.
 const InterfacePage = lazy(() => import('./features/interface/InterfacePage'));
 const InterfaceReviewPage = lazy(() => import('./features/interface/InterfaceReviewPage'));
 const VendorWorkspace = lazy(() => import('./features/vendor/VendorWorkspace'));
 const AdminWorkspace = lazy(() => import('./features/admin/AdminWorkspace'));
 
+// Memilih tampilan untuk URL /vendor/...: profil publik atau area kerja vendor.
 function VendorArea() {
   const { pathname } = useLocation();
   const { user } = useAuth();
@@ -27,6 +29,7 @@ function VendorArea() {
 }
 
 // Layout wrapper for standard public/logged-in pages (Navbar membaca status login dari AuthContext)
+// Rangka halaman biasa: Navbar, isi, lalu Footer.
 function MainLayout({ children }) {
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF6F1]">
@@ -39,12 +42,14 @@ function MainLayout({ children }) {
   );
 }
 
+// Susunan aplikasi: provider sesi, router, penjaga rute, lalu daftar rute.
 function App() {
   return (
     <AuthProvider>
     <Router>
       <RoleRouteBoundary>
       <PaymentRouteBoundary>
+      {/* Suspense menampilkan skeleton selama halaman lazy sedang diunduh. */}
       <Suspense fallback={<Skeleton variant="page" label="Memuat halaman…" />}>
       <Routes>
         {/* Auth Pages (AuthLayout handles its own header & footer) */}
@@ -61,10 +66,12 @@ function App() {
             <VendorListPage />
           </MainLayout>
         } />
+        {/* Area vendor dan admin hanya untuk peran yang sesuai. */}
         <Route path="/vendor/*" element={<VendorArea />} />
         <Route path="/admin/*" element={<RequireAuth role="admin"><AdminWorkspace /></RequireAuth>} />
         <Route path="/interface-review" element={<InterfaceReviewPage />} />
         <Route path="/interface-review/:screenKey" element={<InterfacePage />} />
+        {/* Semua URL lain ditangani InterfacePage (halaman berbasis desain Figma). */}
         <Route path="*" element={<InterfacePage />} />
       </Routes>
       </Suspense>

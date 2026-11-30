@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Read-only account directory against PostgreSQL; all fixtures roll back. */
+// Test integrasi database untuk direktori akun admin dan kelola administrator.
 @SpringBootTest @Transactional
 class AdminAccountDatabaseTest {
   @Autowired DataSource source;
@@ -26,6 +27,7 @@ class AdminAccountDatabaseTest {
   JdbcTemplate jdbc; MockMvc mvc;
   long admin, customer, vendor;
   static final String BASE="/api/admin/accounts";
+  // Menyiapkan data uji sebelum tiap test.
   @BeforeEach void setup() {
     jdbc=new JdbcTemplate(source); mvc=MockMvcBuilders.webAppContextSetup(context).build();
     admin=-Math.max(10L,(UUID.randomUUID().getMostSignificantBits() & Long.MAX_VALUE)-10);
@@ -42,6 +44,7 @@ class AdminAccountDatabaseTest {
       .contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus();
     assertTrue(Set.of(404,405).contains(status),"Mutation remains mapped: "+status);
   }
+  // Direktori hanya untuk administrator aktif.
   @Test void directoryRequiresAnActiveAdministrator() throws Exception {
     for(String path:List.of(BASE,"/api/admin/administrators")) {
       mvc.perform(get(path)).andExpect(status().isUnauthorized());
@@ -53,6 +56,7 @@ class AdminAccountDatabaseTest {
     mvc.perform(get(BASE).session(session(admin))).andExpect(status().isForbidden());
     mvc.perform(get("/api/admin/administrators").session(session(admin))).andExpect(status().isForbidden());
   }
+  // Detail akun bisa dibaca tanpa membocorkan rahasia.
   @Test void detailsRemainReadableWithoutSecrets() throws Exception {
     mvc.perform(get(BASE).session(session(admin))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
     for(var target:List.of(new Object[]{"customer",customer},new Object[]{"vendor",vendor}))
@@ -62,6 +66,7 @@ class AdminAccountDatabaseTest {
     mvc.perform(get(BASE+"/customer/"+vendor).session(session(admin))).andExpect(status().isNotFound());
     mvc.perform(get(BASE+"/vendor/"+admin).session(session(admin))).andExpect(status().isNotFound());
   }
+  // Penulisan akun customer/vendor tidak tersedia dan data tidak berubah.
   @Test void customerAndVendorWritesAreUnavailableAndDataIsUnchanged() throws Exception {
     var before=jdbc.queryForMap("select * from pengguna where user_id=?",vendor);
     var business=jdbc.queryForMap("select * from vendor where user_id=?",vendor);
@@ -81,6 +86,7 @@ class AdminAccountDatabaseTest {
       {"nama":"Managed Admin Fixture","email":"%s","status":"%s","catatan":"Fixture CRUD","password":%s}
       """.formatted(email,status,password==null?"null":"\""+password+"\"");
   }
+  // Administrator bisa ditambah, diubah, dihapus tanpa mengubah peran lain.
   @Test void administratorCanBeCreatedEditedAndDeletedWithoutChangingOtherRoles() throws Exception {
     String email="admin-crud-"+UUID.randomUUID()+"@example.test";
     String password="FixtureAdmin9!";
@@ -102,6 +108,7 @@ class AdminAccountDatabaseTest {
     assertEquals(0,jdbc.queryForObject("select count(*) from pengguna where user_id=?",Integer.class,id));
     for(long actor:new long[]{customer,vendor}) assertEquals(1,jdbc.queryForObject("select count(*) from pengguna where user_id=?",Integer.class,actor));
   }
+  // Hanya administrator aktif yang bisa mengubah administrator.
   @Test void onlyActiveAdministratorsCanMutateAdministrators() throws Exception {
     String path="/api/admin/administrators";
     String body=adminBody("blocked-"+UUID.randomUUID()+"@example.test","Aktif","FixtureAdmin9!");
@@ -115,6 +122,7 @@ class AdminAccountDatabaseTest {
     entities.clear();
     mvc.perform(post(path).session(session(admin)).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
   }
+  // Perlindungan diri sendiri dan isolasi akun customer/vendor tetap berlaku.
   @Test void selfProtectionAndCustomerVendorIsolationRemainInPlace() throws Exception {
     String path="/api/admin/administrators";
     String email=jdbc.queryForObject("select email from pengguna where user_id=?",String.class,admin);

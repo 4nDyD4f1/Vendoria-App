@@ -1,3 +1,4 @@
+/* Kontrol halaman pencarian vendor. */
 .v-search-controls{display:flex;align-items:end;gap:16px}
 .v-search-controls>.v-search-field{flex:1;min-width:0;max-width:none;min-height:48px}
 .v-search-category{display:grid;gap:6px;color:#876244;font-size:11px}

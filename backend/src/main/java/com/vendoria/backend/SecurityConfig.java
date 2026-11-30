@@ -23,6 +23,7 @@ class SecurityConfig {
 
 	private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
+	// Rantai filter keamanan yang dilewati setiap request.
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http,
 			AuthenticationSuccessHandler googleLoginSuccessHandler,
@@ -34,6 +35,7 @@ class SecurityConfig {
 				.oauth2Login(oauth -> oauth
 						.loginPage("/login") // halaman login = React (/login); mencegah Spring membuat halaman login bawaan
 						.successHandler(googleLoginSuccessHandler)
+						// Login Google gagal/dibatalkan: catat di log lalu kembalikan user ke halaman login dengan penanda error.
 						.failureHandler((request, response, ex) -> {
 							log.warn("Login Google gagal: {}", ex.getMessage()); // mis. user menekan Batal di layar Google
 							response.sendRedirect(frontendUrl + "/login?error=google");

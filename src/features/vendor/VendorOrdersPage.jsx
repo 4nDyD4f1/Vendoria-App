@@ -18,6 +18,7 @@ import {
 import './vendor-orders.css';
 import Skeleton from '../../components/Skeleton';
 
+// Halaman detail satu pesanan beserta tombol proses.
 function OrderDetailPage({ orderId, notify, onUpdated }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
@@ -70,6 +71,7 @@ function OrderDetailPage({ orderId, notify, onUpdated }) {
   </div>;
 }
 
+// Halaman daftar pesanan vendor.
 export default function VendorOrdersPage({ segments, onLoaded, notify }) {
   const { user } = useAuth();
   const [status, setStatus] = useState('semua');
@@ -85,6 +87,7 @@ export default function VendorOrdersPage({ segments, onLoaded, notify }) {
 
   const routeId = segments[1];
   const isList = !routeId;
+  // Kunci permintaan untuk mengetahui apakah data yang tampil sudah sesuai filter.
   const requestKey = JSON.stringify([user.user_id, status, query, page, size, refresh]);
   const result = loaded.result;
   const loading = loaded.key !== requestKey;
@@ -114,6 +117,7 @@ export default function VendorOrdersPage({ segments, onLoaded, notify }) {
     return () => lifecycle.abort();
   }, [isList, status, query, page, size, refresh, onLoaded, requestKey]);
 
+  // URL tidak valid dikembalikan ke daftar; URL dengan nomor membuka detail.
   if (routeId && (segments[2] || routeId === 'tambah' || !/^[0-9]+$/.test(routeId))) {
     return <Navigate to="/vendor/pesanan" replace />;
   }
@@ -133,6 +137,7 @@ export default function VendorOrdersPage({ segments, onLoaded, notify }) {
 
   if (!result) return <Skeleton variant="list" label="Memuat daftar pesanan…" />;
 
+  // Belum punya profil bisnis: minta nama bisnis dulu.
   if (!result.vendor) {
     return <>
       <PageHeading eyebrow="PORTAL VENDOR" title="Siapkan profil bisnis Anda" description="Isi nama bisnis sebelum mengelola pesanan pelanggan." />
@@ -166,6 +171,7 @@ export default function VendorOrdersPage({ segments, onLoaded, notify }) {
     </>;
   }
 
+  // Tab status beserta jumlahnya.
   const tabs = orderStatusFilters.map(([key, label]) => ({
     key: `vendor-orders-${key}`,
     label: `${label} (${result.counts?.[key] ?? 0})`,

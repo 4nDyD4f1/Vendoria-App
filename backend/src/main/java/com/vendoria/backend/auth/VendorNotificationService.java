@@ -18,6 +18,8 @@ class VendorNotificationService {
   VendorNotificationService(JdbcTemplate jdbc) { this.jdbc=jdbc; }
 
   /** vendor_id hanya angka dari database, bukan input pengguna. Notifikasi lama yang sudah selesai (berhasil/gagal) dibatasi 7/14 hari. */
+  // SQL gabungan (union all) semua notifikasi: konfirmasi, serah terima, uang masuk, inspeksi, klaim, pencairan, dan KYC.
+  // Placeholder %1$d dst. diisi formatted(): vendorId, userId, dan potongan SQL dari OrderMoney.
   private static String pending(long vendorId,long userId) {
     return """
         select 'pesanan:'||p.order_id||':konfirmasi' as kunci,'Pesanan baru perlu dikonfirmasi' as judul,
@@ -91,6 +93,7 @@ class VendorNotificationService {
   }
 
   // shortcut: 50 notifikasi terbaru saja; yang lebih lama tampil setelah yang baru ditangani. Upgrade bila antrean rutin > 50.
+  // Daftar notifikasi digabung dengan status baca/hapus.
   @Transactional(readOnly=true)
   List<Notification> list(Long actorId) {
     VendorAccess.verification(jdbc,actorId);
@@ -103,13 +106,16 @@ class VendorNotificationService {
         rs.getTimestamp("waktu").toInstant().toString(),rs.getString("tautan"),rs.getTimestamp("dibaca_pada")!=null),actorId);
   }
 
+  // Tandai dibaca (kolom dihapus_pada dibiarkan null).
   @Transactional
   void markRead(Long actorId,List<String> ids) { write(actorId,ids,"null"); }
 
+  // Sembunyikan notifikasi (dihapus_pada = sekarang).
   @Transactional
   void dismiss(Long actorId,List<String> ids) { write(actorId,ids,"now()"); }
 
   // Hanya kunci yang memang sedang menjadi notifikasi vendor ini yang disimpan: id asal (atau milik vendor lain) tidak menambah baris.
+  // Upsert status; waktu baca pertama dipertahankan.
   private void write(Long actorId,List<String> ids,String dismissed) {
     VendorAccess.verification(jdbc,actorId,true);
     long vendorId=Objects.requireNonNullElse(VendorAccess.vendorId(jdbc,actorId),0L);

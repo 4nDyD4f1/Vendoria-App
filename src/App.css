@@ -1,3 +1,4 @@
+/* Sisa templat awal Vite; saat ini tidak diimpor dari mana pun. */
 .counter {
   font-size: 16px;
   padding: 5px 10px;
@@ -17,6 +18,7 @@
   }
 }
 
+/* Bagian hero templat. */
 .hero {
   position: relative;
 
@@ -161,6 +163,7 @@
   }
 }
 
+/* Garis hiasan templat. */
 .ticks {
   position: relative;
   width: 100%;

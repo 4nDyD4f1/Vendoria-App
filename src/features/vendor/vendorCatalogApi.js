@@ -1,5 +1,6 @@
 import { api, apiUrl } from '../../api';
 
+// API katalog vendor; status dan URL gambar disesuaikan untuk tampilan.
 const base = '/api/vendor/catalog';
 const headers = { 'X-Catalog-Request': '1' };
 const statusLabels = { aktif: 'Aktif', nonaktif: 'Nonaktif', arsip: 'Arsip' };
@@ -7,6 +8,7 @@ const item = value => ({ ...value, status: statusLabels[value.status], image: va
 const state = value => ({ ...value, items: value.items.map(item) });
 export const getVendorCatalog = async () => state(await api(base));
 export const setupCatalogVendor = async name => state(await api(`${base}/setup`, { method: 'POST', headers, body: { name } }));
+// Simpan alat sebagai multipart: data JSON dan foto opsional; ada id berarti ubah.
 export async function saveCatalogItem(record) {
   const data = { name: record.name, category: record.category, stock: record.stock, price: record.price, status: record.status.toLowerCase(), description: record.description, condition: record.condition, deposit: record.deposit, remove_image: Boolean(record.removeImage) };
   const body = new FormData();

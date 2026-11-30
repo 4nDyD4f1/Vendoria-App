@@ -1,5 +1,6 @@
 import { apiUrl } from '../../api';
 
+// Gaya foto bukti; klik membuka ukuran penuh di tab baru.
 const photoStyle = { maxWidth: 220, maxHeight: 160, borderRadius: 10, display: 'block', marginTop: 6 };
 const Photo = ({ src, alt }) => <a href={apiUrl(src)} target="_blank" rel="noreferrer"><img src={apiUrl(src)} alt={alt} style={photoStyle} /></a>;
 

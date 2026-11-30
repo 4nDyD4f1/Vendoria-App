@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { vendorAssets } from './vendorAssets';
 
+// Tautan footer area vendor.
 const workspace = [['Katalog alat', '/vendor/katalog'], ['Pesanan masuk', '/vendor/pesanan'], ['Serah terima', '/vendor/serah-terima'], ['Klaim', '/vendor/klaim'], ['Pencairan', '/vendor/pencairan']];
 const help = [['Profil pemilik', '/vendor/pengaturan'], ['Profil bisnis', '/vendor/profil-bisnis'], ['Verifikasi KTP & KYC', '/vendor/kyc'], ['Keamanan akun', '/vendor/keamanan'], ['Pencarian workspace', '/vendor/pencarian']];
 

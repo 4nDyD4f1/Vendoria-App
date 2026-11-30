@@ -28,6 +28,7 @@ import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL + private filesystem + HTTP contract. All fixture rows/files roll back. */
+// Test integrasi database untuk serah terima.
 @SpringBootTest
 @Transactional
 class VendorHandoversDatabaseTest {
@@ -39,6 +40,7 @@ class VendorHandoversDatabaseTest {
     private long user, other, customer, stranger, admin, vendor, otherVendor, item, otherItem, order, otherOrder, category;
     private String token;
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(request -> { request.setRemoteAddr(token); return request; })).build();
@@ -86,6 +88,7 @@ class VendorHandoversDatabaseTest {
     }
     private long firstEvidence() { return jdbc.queryForObject("select min(cek_barang_id) from cek_barang where order_id=?", Long.class, order); }
 
+    // Akses terikat sesi; hanya pesanan sendiri, tanpa membuat bisnis.
     @Test void accessIsSessionBoundAndListsOnlyOwnedOrdersWithoutCreatingBusiness() throws Exception {
         mvc.perform(get("/api/vendor/handovers")).andExpect(status().isUnauthorized());
         for (long actor : new long[] {customer, admin}) mvc.perform(get("/api/vendor/handovers").session(session(actor))).andExpect(status().isForbidden());
@@ -97,6 +100,7 @@ class VendorHandoversDatabaseTest {
         mvc.perform(get("/api/vendor/handovers").session(session(user))).andExpect(status().isForbidden());
     }
 
+    // Daftar, pencarian, paginasi, dan validasi memakai data nyata.
     @Test void listingSearchPaginationAndValidationUseRealOrderItems() throws Exception {
         mvc.perform(get("/api/vendor/handovers").param("q", "Tenda Handover").param("size", "1").session(session(user)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
@@ -107,6 +111,7 @@ class VendorHandoversDatabaseTest {
         mvc.perform(get("/api/vendor/handovers").param("status", "berjalan").session(session(user))).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
     }
 
+    // Siklus penuh menyimpan bukti dan riwayat; tak bisa dilewati atau diulang.
     @Test void lifecyclePersistsEvidenceHistoryAndBlocksOrderEndpointBypassAndReplays() throws Exception {
         mvc.perform(post("/api/vendor/orders/" + order + "/action").session(session(user)).header("X-Vendor-Orders", "1")
             .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"proses\",\"expected_status\":\"dikonfirmasi\"}"))
@@ -129,6 +134,7 @@ class VendorHandoversDatabaseTest {
         assertEquals(user, jdbc.queryForObject("select min(diperiksa_oleh) from cek_barang where order_id=?", Long.class, order));
     }
 
+    // Foto privat, hanya untuk pihak pesanan atau admin.
     @Test void photographsArePrivateAndSharedOnlyWithOrderParticipantsOrAdmin() throws Exception {
         upload(user, order, item, "serah_terima", "dikonfirmasi", 1).andExpect(status().isCreated());
         String path = "/api/orders/" + order + "/handovers/evidence/" + firstEvidence() + "/photo";
@@ -146,6 +152,7 @@ class VendorHandoversDatabaseTest {
         mvc.perform(get(path).session(session(customer))).andExpect(status().isForbidden());
     }
 
+    // Unggahan ditolak bila salah pemilik, salah alat, duplikat, atau status basi.
     @Test void uploadRejectsWrongOwnershipWrongItemDuplicateAndStaleStatus() throws Exception {
         upload(other, order, item, "serah_terima", "dikonfirmasi", 1).andExpect(status().isNotFound());
         upload(customer, order, item, "serah_terima", "dikonfirmasi", 1).andExpect(status().isForbidden());
@@ -159,6 +166,7 @@ class VendorHandoversDatabaseTest {
         assertEquals(4, jdbc.queryForObject("select count(*) from cek_barang where order_id=?", Integer.class, order));
     }
 
+    // Hapus foto butuh status terkini dan membatalkan kelengkapan.
     @Test void deletionRequiresCurrentStatusAndCannotCrossOrdersAndInvalidatesCompleteness() throws Exception {
         four("serah_terima", "dikonfirmasi");
         long evidence = firstEvidence();
@@ -172,6 +180,7 @@ class VendorHandoversDatabaseTest {
         mvc.perform(get("/api/orders/" + order + "/handovers/evidence/" + evidence + "/photo").session(session(user))).andExpect(status().isNotFound());
     }
 
+    // Setiap alat butuh bukti; berkas fisik hilang tidak lolos.
     @Test void everyItemNeedsEvidenceAndMissingPhysicalFilesNeverPassValidation() throws Exception {
         four("serah_terima", "dikonfirmasi");
         long second = jdbc.queryForObject("insert into item(vendor_id,kategori_id,nama_barang,harga_sewa_per_hari,stok_total) select vendor_id,kategori_id,'Kursi Tambahan',100000,4 from item where item_id=? returning item_id", Long.class, item);
@@ -183,6 +192,7 @@ class VendorHandoversDatabaseTest {
         action("handover", "dikonfirmasi").andExpect(status().isConflict());
     }
 
+    // Bukti yang pernah dipakai klaim tidak bisa dihapus.
     @Test void evidenceUsedForAnyClaimCannotBeDeletedEvenAfterTheClaimIsResolved() throws Exception {
         upload(user, order, item, "serah_terima", "dikonfirmasi", 1).andExpect(status().isCreated());
         long evidence = firstEvidence();
@@ -196,6 +206,7 @@ class VendorHandoversDatabaseTest {
         assertEquals(1, jdbc.queryForObject("select count(*) from cek_barang where order_id=?", Integer.class, order));
     }
 
+    // Header, origin, body, dan konfirmasi divalidasi.
     @Test void mutationsValidateHeaderOriginBodyAndConfirmation() throws Exception {
         String path = "/api/vendor/handovers/" + order + "/action";
         String body = "{\"action\":\"handover\",\"expectedStatus\":\"dikonfirmasi\",\"confirmed\":true}";
@@ -207,6 +218,7 @@ class VendorHandoversDatabaseTest {
             .andExpect(status().isBadRequest());
     }
 
+    // Unggah dan finalisasi bersamaan diserialkan tanpa duplikat.
     @Test
     @Transactional(propagation=Propagation.NOT_SUPPORTED)
     void concurrentUploadsAndFinalizationSerializeWithoutDuplicateEvidenceOrHistory() throws Exception {
@@ -229,6 +241,7 @@ class VendorHandoversDatabaseTest {
     }
 
     /** Only the concurrency test commits fixtures; delete precisely its generated records after either success or failure. */
+    // Bersihkan data uji yang terlanjur di-commit oleh test konkurensi.
     @AfterEach void cleanCommittedConcurrencyFixtures() throws Exception {
         if (TestTransaction.isActive()) return;
         var locators = jdbc.queryForList("select foto_kondisi from cek_barang where order_id in (?,?)", String.class, order, otherOrder);

@@ -5,6 +5,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+// Endpoint untuk frontend mengecek apakah vendor sudah boleh memakai fitur vendor.
 @RestController
 @RequestMapping("/api/vendor/readiness")
 class VendorReadinessController {

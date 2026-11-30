@@ -23,16 +23,19 @@ class VendorSettingsService {
 		this.jdbc = jdbc;
 	}
 
+	// Ambil data pemilik dan bisnis.
 	@Transactional(readOnly = true)
 	SettingsResponse get(Long actorId) {
 		OwnerRow owner = actor(actorId, false);
 		return new SettingsResponse(owner.profile, business(actorId));
 	}
 
+	// Ubah data pemilik akun (dan opsional nama bisnis).
 	@Transactional
 	SettingsResponse updateOwner(Long actorId, OwnerRequest req) {
 		OwnerRow current = actor(actorId, true);
 		String currentEmail = AuthService.normalize(current.profile.email());
+		// Aturan ganti email: dilarang bila 2FA aktif atau akun Google.
 		if (!currentEmail.equals(req.email())) {
 			if (current.profile.twoFactorEmail()) {
 				throw bad("Nonaktifkan autentikasi 2 langkah terlebih dahulu sebelum mengubah email");
@@ -41,12 +44,14 @@ class VendorSettingsService {
 				throw bad("Email dikelola oleh akun Google dan tidak dapat diubah");
 			}
 		}
+		// Email tidak boleh dipakai akun lain.
 		if (Boolean.TRUE.equals(jdbc.queryForObject(
 				"select exists(select 1 from pengguna where lower(email)=? and user_id<>?)",
 				Boolean.class, req.email(), actorId))) {
 			throw duplicateEmail();
 		}
 		try {
+			// Syarat di WHERE menjaga aturan yang sama bila data berubah bersamaan.
 			int updated = jdbc.update("""
 					update pengguna set nama=?, email=?, no_telp=?, updated_at=now()
 					where user_id=? and status_akun='Aktif'
@@ -60,6 +65,7 @@ class VendorSettingsService {
 			throw duplicateEmail();
 		}
 
+		// Nama bisnis disimpan hanya bila dikirim.
 		if (req.namaVendor() != null) {
 			jdbc.update("""
 					insert into vendor(user_id, nama_vendor) values (?, ?)
@@ -67,10 +73,12 @@ class VendorSettingsService {
 					""", actorId, req.namaVendor());
 		}
 
+		// Profil berubah -> hitung ulang apakah vendor boleh tampil aktif.
 		VendorBusinessPolicy.sync(jdbc, actorId);
 		return new SettingsResponse(actor(actorId, false).profile, business(actorId));
 	}
 
+	// Ubah profil bisnis (upsert) lalu hitung ulang status aktif.
 	@Transactional
 	SettingsResponse updateBusiness(Long actorId, BusinessRequest req) {
 		actor(actorId, true);
@@ -87,6 +95,7 @@ class VendorSettingsService {
 		return new SettingsResponse(actor(actorId, false).profile, business(actorId));
 	}
 
+	// Membaca akun (dikunci bila akan menulis) dan memastikan vendor aktif.
 	private OwnerRow actor(Long actorId, boolean lock) {
 		if (actorId == null) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
@@ -108,6 +117,7 @@ class VendorSettingsService {
 		return row;
 	}
 
+	// Profil bisnis; null bila belum dibuat.
 	private BusinessProfile business(Long actorId) {
 		List<BusinessProfile> rows = jdbc.query("""
 				select vendor_id, nama_vendor, kota, alamat, deskripsi, rating, status_aktif, created_at
@@ -125,6 +135,7 @@ class VendorSettingsService {
 		return rows.isEmpty() ? null : rows.getFirst();
 	}
 
+	// Mengubah baris pengguna menjadi profil pemilik.
 	private OwnerRow ownerRow(ResultSet rs, int idx) throws SQLException {
 		boolean google = rs.getString("google_sub") != null;
 		boolean twoFactor = rs.getBoolean("two_factor_email");
@@ -137,11 +148,13 @@ class VendorSettingsService {
 				rs.getString("foto_profil"),
 				google,
 				twoFactor,
+				// Kolom ke-9: email terkunci bila akun Google atau 2FA aktif.
 				google || twoFactor,
 				instant(rs.getTimestamp("created_at")));
 		return new OwnerRow(profile, rs.getString("role"), rs.getString("status_akun"));
 	}
 
+	// Pembantu konversi waktu dan pembuatan error.
 	private static Instant instant(Timestamp ts) {
 		return ts == null ? null : ts.toInstant();
 	}
@@ -154,5 +167,6 @@ class VendorSettingsService {
 		return new ResponseStatusException(HttpStatus.CONFLICT, "Email sudah terdaftar");
 	}
 
+	// Record internal: profil + peran dan status akun untuk pemeriksaan izin.
 	private record OwnerRow(OwnerProfile profile, String role, String statusAkun) {}
 }

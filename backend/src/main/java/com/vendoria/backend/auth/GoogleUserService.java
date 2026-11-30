@@ -76,11 +76,13 @@ class GoogleUserService {
 		if (nama.length() > 120) {
 			nama = nama.substring(0, 120);
 		}
+		// Simpan akun baru dan langsung flush ke database.
 		return repo.saveAndFlush(Pengguna.dariGoogle(nama, mail, unusableHash(), sub));
 	}
 
 	/** BCrypt dari rahasia acak: bukan password siapa pun. */
 	private String unusableHash() {
+		// 32 byte acak kriptografis sebagai "kata sandi" yang tak diketahui siapa pun.
 		byte[] secret = new byte[32];
 		random.nextBytes(secret);
 		return encoder.encode(Base64.getEncoder().encodeToString(secret));

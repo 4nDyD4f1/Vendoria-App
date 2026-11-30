@@ -21,10 +21,12 @@ function useList(path) {
   return [state, load];
 }
 
+// Pesan memuat, error, atau kosong; selain itu tampilkan isi.
 const Status = ({ state, empty, children }) => state.error ? <p className="account-profile-message account-profile-error" role="alert">{state.error}</p>
   : state.items === null ? <Skeleton variant="list" label="Memuat…" />
     : state.items.length === 0 ? <p className="account-profile-message" role="status">{empty}</p> : children;
 
+// Panel alamat acara: desain Figma diisi data backend.
 export function AccountAddressPanel({ content, page, modalTree, initialModal }) {
   const context = useContext(InterfaceContext);
   const [list, reload] = useList('/api/account/addresses');
@@ -32,6 +34,7 @@ export function AccountAddressPanel({ content, page, modalTree, initialModal }) 
   const [message, setMessage] = useState(null);
   const items = list.items ?? [];
 
+  // Simpan dan hapus alamat, lalu muat ulang.
   const save = async values => {
     await api(modal.record ? `/api/account/addresses/${modal.record.id}` : '/api/account/addresses', { method: modal.record ? 'PUT' : 'POST', body: values });
     await reload();
@@ -42,6 +45,7 @@ export function AccountAddressPanel({ content, page, modalTree, initialModal }) 
     try { await api(`/api/account/addresses/${record.id}`, { method: 'DELETE' }); await reload(); setMessage({ text: 'Alamat acara dihapus.' }); }
     catch (error) { setMessage({ text: error.message, error: true }); }
   };
+  // Tombol di desain dialihkan ke aksi nyata.
   const panelContext = { ...context, action: args => {
     const label = args.label.trim();
     const record = items.find(item => item.id === recordIdOf(args.node));
@@ -63,6 +67,7 @@ export function AccountAddressPanel({ content, page, modalTree, initialModal }) 
 const money = value => `Rp ${Number(value).toLocaleString('id-ID')}`;
 const refundStatus = { menunggu: 'Menunggu', diproses: 'Diproses', berhasil: 'Berhasil', gagal: 'Gagal', dibatalkan: 'Dibatalkan' };
 
+// Modal riwayat pengembalian dana.
 function RefundHistory({ onClose }) {
   const [list] = useList('/api/account/refunds');
   const close = useRef(null);
@@ -82,12 +87,14 @@ function RefundHistory({ onClose }) {
   </div>, document.querySelector('.vendoria-interface'));
 }
 
+// Panel rekening refund.
 export function AccountRefundPanel({ content, page, modalTree, initialModal }) {
   const context = useContext(InterfaceContext);
   const [list, reload] = useList('/api/account/refund-accounts');
   const [modal, setModal] = useState(initialModal === 'refund' ? 'form' : null);
   const [message, setMessage] = useState(null);
 
+  // Simpan rekening baru.
   const save = async values => {
     await api('/api/account/refund-accounts', { method: 'POST', body: values });
     await reload();

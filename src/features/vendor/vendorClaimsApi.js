@@ -1,12 +1,15 @@
 import { api } from '../../api';
 
+// API klaim vendor beserta pilihan filter status.
 const BASE = '/api/vendor/claims';
 export const claimFilters = [['semua', 'Semua'], ['diajukan', 'Diajukan'], ['ditinjau', 'Ditinjau'], ['disetujui', 'Disetujui'], ['ditolak', 'Ditolak'], ['selesai', 'Selesai']];
 export const claimLabels = Object.fromEntries(claimFilters.slice(1));
 
 export const listVendorClaims = () => api(BASE);
 
+// URL satu klaim tanpa awalan "KLM-".
 const claimPath = id => `${BASE}/${encodeURIComponent(String(id).replace(/^KLM-/i, ''))}`;
+// Kirim tanggapan atas laporan customer, boleh disertai foto.
 export const respondVendorClaim = (id, text, photo) => {
   const body = new FormData();
   body.append('data', new Blob([JSON.stringify({ text })], { type: 'application/json' }));

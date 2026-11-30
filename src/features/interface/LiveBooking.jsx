@@ -10,10 +10,12 @@ import Skeleton from '../../components/Skeleton';
 const statusLabel = { menunggu_pembayaran: 'Menunggu pembayaran', menunggu_konfirmasi: 'Menunggu konfirmasi vendor', dikonfirmasi: 'Dikonfirmasi vendor' };
 
 /** /booking/terkonfirmasi?ref=...: hasil pembayaran Midtrans, status dibaca server dari Midtrans. */
+// Halaman setelah kembali dari Midtrans: menampilkan status pembayaran berdasarkan ref.
 export default function LiveBooking() {
   const ref = useSearchParams()[0].get('ref') || '';
   const [state, setState] = useState({ ready: !ref, data: null, error: ref ? '' : 'Referensi pembayaran tidak ditemukan.' });
   const [checking, setChecking] = useState(false);
+  // Ambil status terbaru dari server.
   const load = useCallback(() => {
     setChecking(true);
     return api(`/api/customer/payments/confirmation?ref=${encodeURIComponent(ref)}`)
@@ -22,6 +24,7 @@ export default function LiveBooking() {
   }, [ref]);
   useEffect(() => { if (ref) load(); }, [ref, load]);
 
+  // Tiga kemungkinan: lunas, menunggu, atau gagal.
   const paid = state.data?.state === 'paid', pending = state.data?.state === 'pending';
   const settling = state.data?.kind === 'pelunasan';
   const retry = state.data ? `/keranjang?orders=${state.data.orders.map(order => order.orderId).join(',')}` : '/keranjang';

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Primary
 class InMemoryBlobStore implements BlobStore {
+	// clone() mencegah test mengubah isi yang "tersimpan" lewat referensi array yang sama.
 	final Map<String, byte[]> blobs = new ConcurrentHashMap<>();
 
 	@Override public void put(Kind kind, String key, byte[] bytes) { blobs.put(kind + "/" + key, bytes.clone()); }

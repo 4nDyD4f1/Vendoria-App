@@ -5,6 +5,7 @@ import java.util.List;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+// DTO pembayaran.
 final class CustomerPaymentDtos {
     private CustomerPaymentDtos() {}
 
@@ -14,6 +15,7 @@ final class CustomerPaymentDtos {
     record Summary(List<Order> orders, BigDecimal amountDue) {}
     /** orderIds kosong = semua pesanan customer yang masih menunggu deposit. */
     record PayRequest(@Size(max = 20) List<@Positive Long> orderIds) {}
+    // URL halaman bayar Midtrans dan referensi transaksi.
     record Pay(String redirectUrl, String reference) {}
     /** state: paid | pending | failed; kind: deposit | pelunasan. */
     record Confirmation(String reference, String state, String kind, BigDecimal amount, List<Order> orders) {}

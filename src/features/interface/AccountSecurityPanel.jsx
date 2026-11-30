@@ -9,6 +9,7 @@ import Skeleton from '../../components/Skeleton';
 
 const passwordIds = { current_password: '109:14725', password: '109:14731', confirm_password: '109:14737' };
 
+// Panel keamanan akun customer: kata sandi dan 2FA.
 export default function AccountSecurityPanel({ content, page }) {
   const context = useContext(InterfaceContext);
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export default function AccountSecurityPanel({ content, page }) {
   const [message, setMessage] = useState(notice ? { text: notice } : null);
   const pending = useRef(false);
 
+  // Muat status keamanan.
   useEffect(() => {
     let active = true;
     api('/api/account/security').then(value => { if (active) setSecurity(value); })
@@ -27,6 +29,7 @@ export default function AccountSecurityPanel({ content, page }) {
     return () => { active = false; };
   }, []);
 
+  // Simpan atau buat kata sandi.
   const savePassword = async event => {
     event.preventDefault();
     if (pending.current || !security) return;
@@ -43,6 +46,7 @@ export default function AccountSecurityPanel({ content, page }) {
     finally { pending.current = false; setBusy(false); }
   };
 
+  // Nyalakan atau matikan 2FA lewat OTP.
   const configureTwoFactor = async () => {
     if (pending.current || !security) return;
     pending.current = true; setBusy(true); setMessage(null);
@@ -54,6 +58,7 @@ export default function AccountSecurityPanel({ content, page }) {
   };
 
   if (!security) return loadingError ? <p role="alert">{loadingError}</p> : <Skeleton variant="detail" label="Memuat pengaturan keamanan…" />;
+  // Belum punya kata sandi (mis. akun Google): formnya "buat".
   const create = security.password_dibuat !== true;
   const [passwordSection] = content.children;
   const securityContext = {

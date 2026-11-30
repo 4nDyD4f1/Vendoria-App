@@ -1,4 +1,5 @@
 // Stored numbers may be 08…, +62…, 62… or 8…; wa.me needs the country code and digits only.
+// Ubah nomor telepon menjadi tautan wa.me.
 export function whatsappUrl(phone) {
   const text = String(phone).trim();
   let digits = text.replace(/\D/g, '');

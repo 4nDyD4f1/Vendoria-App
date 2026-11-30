@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.ProfileDtos.ProfileRequest;
 
 /** PostgreSQL asli, tanpa DDL. Baris ber-ID negatif di-rollback, tanpa memakai sequence user_id. */
+// Test integrasi database untuk profil.
 @SpringBootTest
 @Transactional
 class ProfileDatabaseTest {
@@ -40,6 +41,7 @@ class ProfileDatabaseTest {
 	private String email;
 	private MockMvc mvc;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void fixture() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -54,6 +56,7 @@ class ProfileDatabaseTest {
 		mvc = MockMvcBuilders.standaloneSetup(new ProfileController(service)).build();
 	}
 
+	// Update hanya mengubah kolom profil dan bisa dibaca kembali.
 	@Test
 	void updatePersistsOnlyProfileColumnsAndCanBeReadAgain() throws Exception {
 		Map<String, Object> before = row();
@@ -77,6 +80,7 @@ class ProfileDatabaseTest {
 				.andExpect(status().isOk()).andExpect(jsonPath("$.nama").value("Nama Baru"));
 	}
 
+	// Email ganda tidak mengubah data.
 	@Test
 	void duplicateEmailLeavesDatabaseValuesUntouched() {
 		Long otherId = userId == -1L ? -2L : userId + 1;
@@ -90,6 +94,7 @@ class ProfileDatabaseTest {
 		assertEquals("Profil Test", row().get("nama"));
 	}
 
+	// Email Google dilindungi, nomor telepon tetap bisa diubah.
 	@Test
 	void googleEmailIsProtectedAndPhoneCanStillBeUpdated() {
 		jdbc.update("update pengguna set google_sub = ? where user_id = ?", "profile-test-" + UUID.randomUUID(), userId);

@@ -13,20 +13,24 @@ import {
 import VendoriaLogo from './VendoriaLogo';
 import { useAuth } from '../AuthContext';
 
+// Navigasi atas dengan menu desktop dan menu seluler.
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, loading, logout } = useAuth();
   const currentPath = location.pathname;
+  // Nama depan untuk ditampilkan di tombol profil.
   const firstName = user?.nama?.trim().split(/\s+/)[0] || 'Profil';
 
+  // Keluar lalu kembali ke beranda.
   const handleLogout = async () => {
     setMobileOpen(false);
     await logout();
     navigate('/');
   };
 
+  // Daftar menu utama.
   const navLinks = [
     { label: 'Beranda', href: '/' },
     { label: 'Katalog', href: '/catalog' },
@@ -45,6 +49,7 @@ export default function Navbar() {
         <nav className="hidden lg:flex items-center">
           <div className="bg-[#F5EEE8] rounded-full p-1 flex items-center shadow-xs">
             {navLinks.map((link) => {
+              // Menu aktif: beranda harus sama persis, lainnya cukup berawalan sama.
               const isActive = 
                 link.href === '/' 
                   ? currentPath === '/' 
@@ -69,6 +74,7 @@ export default function Navbar() {
 
         {/* ================= 3. RIGHT ICONS & PROFILE ================= */}
         <div className="hidden lg:flex items-center gap-5">
+          {/* Selama sesi dicek tidak ditampilkan apa pun, agar tidak berkedip antara Masuk dan profil. */}
           {loading ? null : user ? (
             <>
               {/* Search Icon */}
@@ -86,6 +92,7 @@ export default function Navbar() {
                 title="Notifikasi"
               >
                 <Bell size={19} strokeWidth={1.8} />
+                {/* Catatan: angka notifikasi di sini ditulis tetap, bukan dari data. */}
                 <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#B33927] text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-xs">
                   6
                 </span>
@@ -164,6 +171,7 @@ export default function Navbar() {
       </div>
 
       {/* ================= MOBILE EXPANDED MENU ================= */}
+      {/* Panel menu untuk layar kecil. */}
       {mobileOpen && (
         <div className="lg:hidden border-t border-[#EBE2D9] bg-[#FDF8F2] px-6 py-4 space-y-3 shadow-lg">
           <div className="space-y-1">

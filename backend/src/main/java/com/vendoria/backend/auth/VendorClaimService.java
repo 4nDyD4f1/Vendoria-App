@@ -17,6 +17,7 @@ class VendorClaimService {
   // Hanya maju, tidak pernah mundur. 'ditinjau' tidak punya langkah vendor: tinggal menunggu keputusan admin (AdminClaimService).
   // 'disetujui' sengaja akhir: statusnya penanda deposit hangus.
   private static final Map<String,String> NEXT=Map.of("diajukan","ditinjau","ditolak","selesai");
+  // Query klaim beserta pesanan, customer, nilai ganti rugi, foto, dan penanda menunggu barang kembali.
   private static final String SELECT="""
       select k.klaim_id,p.kode_pemesanan,c.nama as customer,k.alasan,k.diajukan_pada::date as tanggal,p.total_dp,k.status,k.keputusan_admin,k.diputuskan_pada,
       coalesce((select sum(r.jumlah) from pengembalian_dana r where r.klaim_id=k.klaim_id),
@@ -33,6 +34,7 @@ class VendorClaimService {
   VendorClaimService(JdbcTemplate jdbc) { this.jdbc=jdbc; }
 
   // shortcut: tanpa paging server (maks 500 terbaru), filter & halaman di frontend; upgrade bila klaim vendor > 500.
+  // Daftar klaim milik vendor.
   @Transactional(readOnly=true)
   List<Claim> list(Long actorId) {
     Long vendorId=vendor(actorId,false);
@@ -41,13 +43,17 @@ class VendorClaimService {
   }
 
   @Transactional
+  // Memajukan status klaim satu langkah.
   Claim process(Long actorId,Long id,Advance input) {
     Long vendorId=vendor(actorId,true);
+    // Kunci baris klaim sekaligus memastikan milik vendor ini.
     var rows=vendorId==null?List.<String>of():jdbc.queryForList(
         "select k.status from klaim k join pemesanan p on p.order_id=k.order_id where k.klaim_id=? and p.vendor_id=? for update of k",String.class,id,vendorId);
     if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Klaim tidak ditemukan");
     String current=rows.getFirst();
+    // Tolak bila status sudah berubah sejak dilihat.
     if(!current.equals(input.from())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Status klaim sudah berubah. Muat ulang daftar");
+    // null = tidak ada langkah vendor dari status ini.
     String next=NEXT.get(current);
     if(next==null) throw new ResponseStatusException(HttpStatus.CONFLICT,
         "ditinjau".equals(current)?"Klaim sedang menunggu keputusan admin":"Klaim sudah selesai");
@@ -55,6 +61,7 @@ class VendorClaimService {
     return jdbc.queryForObject(SELECT+"where k.klaim_id=?",VendorClaimService::claim,id);
   }
 
+  // Mengubah baris menjadi DTO; kode klaim diberi awalan KLM-.
   private static Claim claim(ResultSet rs,int n) throws SQLException {
     var decided=rs.getTimestamp("diputuskan_pada");
     String status=rs.getString("status");
@@ -67,6 +74,7 @@ class VendorClaimService {
         rs.getBoolean("awaiting_return"));
   }
   /** vendor_id akun vendor aktif; null bila profil bisnis belum dibuat. */
+  // Wajib vendor siap.
   private Long vendor(Long id,boolean lock) {
     VendorBusinessPolicy.requireReady(jdbc,id,lock);
     var vendors=jdbc.queryForList("select vendor_id from vendor where user_id=?",Long.class,id);

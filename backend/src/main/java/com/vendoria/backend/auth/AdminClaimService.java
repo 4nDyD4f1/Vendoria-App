@@ -14,6 +14,7 @@ import com.vendoria.backend.auth.AdminClaimDtos.*;
 @Service
 class AdminClaimService {
   // Klaim yang masuk ('diajukan') langsung tampil sebagai 'ditinjau' di dashboard admin.
+  // Query klaim beserta pesanan, customer, vendor, pemutus, nilai ganti rugi, foto, dan penanda menunggu barang kembali.
   private static final String SELECT="""
       select k.klaim_id,p.order_id,p.kode_pemesanan,c.nama as customer,v.nama_vendor,k.alasan,k.diajukan_pada::date as tanggal,
         p.total_dp,case when k.status='diajukan' then 'ditinjau' else k.status end as status,
@@ -36,22 +37,28 @@ class AdminClaimService {
 
   // shortcut: tanpa paging server (maks 500 terbaru), filter & halaman di frontend; upgrade bila klaim > 500.
   @Transactional(readOnly=true)
+  // Daftar klaim.
   List<Claim> list(Long actorId) { admin(actorId,false); return jdbc.query(SELECT+"order by k.diajukan_pada desc,k.klaim_id desc limit 500",AdminClaimService::claim); }
 
   @Transactional
+  // Memutuskan klaim.
   Claim decide(Long actorId,Long id,Decision decision) {
     admin(actorId,true);
+    // Kunci baris klaim agar tidak diputuskan dua kali.
     var rows=jdbc.queryForList("select k.status,k.jenis from klaim k where k.klaim_id=? for update",id);
     if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Klaim tidak ditemukan");
     if(!List.of("diajukan","ditinjau").contains(rows.getFirst().get("status"))) throw new ResponseStatusException(HttpStatus.CONFLICT,"Klaim ini sudah diputuskan. Muat ulang daftar");
+    // Catatan keputusan; wajib bila menolak.
     String note=decision.note()==null||decision.note().isBlank()?null:decision.note();
     if("ditolak".equals(decision.status()) && note==null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Alasan penolakan wajib diisi");
     // Laporan kerusakan 'disetujui' = deposit hangus untuk vendor (OrderMoney.FORFEITED). Laporan customer: lihat OrderReportService.
     if("disetujui".equals(decision.status()) && !"kerusakan".equals(rows.getFirst().get("jenis"))) reports.approve(id,actorId,decision.units(),decision.amount());
+    // Simpan keputusan beserta siapa dan kapan.
     jdbc.update("update klaim set status=?,keputusan_admin=?,diputuskan_oleh=?,diputuskan_pada=now() where klaim_id=?",decision.status(),note,actorId,id);
     return jdbc.queryForObject(SELECT+"where k.klaim_id=?",AdminClaimService::claim,id);
   }
 
+  // Mengubah baris menjadi DTO.
   private static Claim claim(ResultSet rs,int n) throws SQLException {
     var decided=rs.getTimestamp("diputuskan_pada");
     return new Claim("KLM-"+rs.getLong("klaim_id"),rs.getString("kode_pemesanan"),rs.getString("customer"),rs.getString("nama_vendor"),
@@ -63,6 +70,7 @@ class AdminClaimService {
         rs.getBoolean("has_vendor_photo")?"/api/claims/"+rs.getLong("klaim_id")+"/photos/vendor":null,
         rs.getBoolean("awaiting_return"),rs.getLong("order_id"));
   }
+  // Hanya administrator aktif.
   private void admin(Long id,boolean lock) {
     if(id==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
     var rows=jdbc.queryForList("select role,status_akun from pengguna where user_id=?"+(lock?" for update":""),id);

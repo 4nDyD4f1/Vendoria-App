@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Konfigurasi build Maven untuk backend. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
+	<!-- Parent Spring Boot: menentukan versi seluruh dependensi Spring. -->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
 		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
+	<!-- Identitas artefak yang dibangun. -->
 	<groupId>com.vendoria</groupId>
 	<artifactId>backend</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
@@ -26,22 +29,27 @@
 		<tag/>
 		<url/>
 	</scm>
+	<!-- Versi Java yang dipakai. -->
 	<properties>
 		<java.version>25</java.version>
 	</properties>
 	<dependencies>
+		<!-- Actuator: endpoint health. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
 		</dependency>
+		<!-- JPA/Hibernate untuk entity Pengguna dan JdbcTemplate. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
 		</dependency>
+		<!-- Validasi anotasi (@NotBlank, @Size, dll.) pada DTO. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- REST API berbasis Spring MVC. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
@@ -59,11 +67,13 @@
 			<artifactId>cloudinary-http5</artifactId>
 			<version>2.6.0</version>
 		</dependency>
+		<!-- Driver JDBC PostgreSQL, hanya dibutuhkan saat aplikasi berjalan. -->
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Pustaka pendukung test (scope test, tidak ikut ke jar produksi). -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator-test</artifactId>
@@ -86,6 +96,7 @@
 		</dependency>
 	</dependencies>
 
+	<!-- Plugin pembuat jar yang bisa dijalankan dengan java -jar. -->
 	<build>
 		<plugins>
 			<plugin>

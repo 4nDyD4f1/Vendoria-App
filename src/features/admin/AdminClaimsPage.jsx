@@ -11,6 +11,7 @@ import ClaimHandover from './ClaimHandover';
 import { isCustomerReport, needsUnits, reportTypes } from '../shared/reportTypes';
 import Skeleton from '../../components/Skeleton';
 
+// Penjelasan akibat persetujuan untuk tiap jenis laporan, ditampilkan sebelum admin memutuskan.
 const decisionEffects = {
   tidak_sampai: 'Setujui: sewa dan deposit dikembalikan 100%, pesanan dibatalkan, vendor tidak mendapat apa-apa.',
   tidak_sesuai: 'Setujui: customer mengembalikan barang dulu; setelah diterima, sewa dan deposit dikembalikan 100%.',
@@ -19,6 +20,7 @@ const decisionEffects = {
   lainnya: 'Setujui: tentukan nominal yang adil untuk dikembalikan ke customer.',
 };
 
+// Modal detail klaim; menjadi form keputusan bila process aktif dan status masih ditinjau.
 function ClaimModal({ claim, process, onClose, onDecided }) {
   const [note, setNote] = useState('');
   const [units, setUnits] = useState(String(claim.units || ''));
@@ -28,21 +30,25 @@ function ClaimModal({ claim, process, onClose, onDecided }) {
   const pending = useRef(false);
   const deciding = process && claim.status === 'Ditinjau';
   const report = isCustomerReport(claim);
+  // Kirim keputusan: tolak wajib beralasan, jenis "lainnya" wajib bernominal.
   const decide = async decision => {
     if (pending.current) return;
     if (decision === 'ditolak' && !note.trim()) { setError('Alasan penolakan wajib diisi.'); return; }
     if (decision === 'disetujui' && claim.type === 'lainnya' && !(Number(amount) > 0)) { setError('Isi nominal pengembalian.'); return; }
+    // Data tambahan hanya untuk persetujuan: jumlah unit atau nominal.
     const extra = decision !== 'disetujui' ? {} : needsUnits(claim.type) ? { units: Number(units) } : claim.type === 'lainnya' ? { amount: Number(amount) } : {};
     pending.current = true; setBusy(true); setError('');
     try { await decideClaim(claim.id, decision, note.trim(), extra); onDecided(decision); }
     catch (reason) { setError(reason.message); pending.current = false; setBusy(false); }
   };
+  // Konfirmasi barang sudah kembali agar dana dilepas.
   const returned = async () => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
     try { await confirmAdminReturn(claim.id); onDecided('disetujui'); }
     catch (reason) { setError(reason.message); pending.current = false; setBusy(false); }
   };
+  // Isi modal: rincian, bukti, dan form keputusan.
   return <Modal title={`Detail klaim ${claim.id}`} onClose={onClose}>
     <div className="kyc-review-summary"><Status>{claim.status}</Status></div>
     <dl className="kyc-details">
@@ -67,6 +73,7 @@ function ClaimModal({ claim, process, onClose, onDecided }) {
   </Modal>;
 }
 
+// Halaman kelola klaim.
 export default function AdminClaimsPage({ segments, onLoaded }) {
   const navigate = useNavigate();
   const [claims, setClaims] = useState(null);
@@ -80,6 +87,7 @@ export default function AdminClaimsPage({ segments, onLoaded }) {
   const [notice, setNotice] = useState('');
   const routeId = segments[1]?.replace(/^KLM-/i, '');
 
+  // Muat semua klaim; refresh dinaikkan untuk memuat ulang.
   useEffect(() => {
     const lifecycle = new AbortController();
     listClaims().then(value => { if (!lifecycle.signal.aborted) { setClaims(value); setError(''); onLoaded(value); } })
@@ -87,10 +95,12 @@ export default function AdminClaimsPage({ segments, onLoaded }) {
     return () => { lifecycle.abort(); };
   }, [refresh, onLoaded]);
 
+  // Pencarian, filter status, dan paginasi dilakukan di browser.
   const keyword = search.trim().toLowerCase();
   const filtered = (claims || []).filter(claim => (!status || claim.status === status) && (!keyword || [claim.id, claim.order, claim.customer, claim.vendor, claim.reason].some(value => value.toLowerCase().includes(keyword))));
   const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / size)));
   const shown = filtered.slice((current - 1) * size, current * size);
+  // Klaim yang dibuka bisa berasal dari klik atau dari URL.
   const target = dialog ? { ...dialog } : routeId ? { id: `KLM-${routeId}`, process: false } : null;
   const targetClaim = target && claims?.find(claim => claim.id === target.id);
 
@@ -98,6 +108,7 @@ export default function AdminClaimsPage({ segments, onLoaded }) {
   if (!dialog && routeId && claims && !targetClaim) return <Navigate to="/admin/klaim" replace />;
   const close = () => { setDialog(null); if (routeId) navigate('/admin/klaim', { replace: true }); };
 
+  // Tampilan daftar dan modal.
   return <div className="admin-kyc">
     <PageHeading eyebrow="SENGKETA PENYEWAAN" title="Kelola klaim" description="Tinjau klaim yang masuk, lalu putuskan untuk menyetujui atau menolaknya." />
     {notice && <p className="kyc-notice" role="status">{notice}</p>}

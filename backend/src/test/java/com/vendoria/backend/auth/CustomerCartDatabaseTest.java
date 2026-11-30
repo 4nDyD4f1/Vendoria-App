@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL fixture data; every row is rolled back after each test. */
+// Test integrasi database untuk keranjang dan checkout.
 @SpringBootTest
 @Transactional
 class CustomerCartDatabaseTest {
@@ -29,6 +30,7 @@ class CustomerCartDatabaseTest {
     long customer, vendorUserA, vendorUserB, vendorA, vendorB, category, itemA, itemB;
     String token;
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r -> { r.setRemoteAddr(token); return r; })).build();
@@ -56,11 +58,13 @@ class CustomerCartDatabaseTest {
         return mvc.perform(post("/api/customer/cart/checkout").session(session(user)).header("X-Cart-Request", "1").contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    // Hanya customer aktif dengan header yang benar.
     @Test void onlyActiveCustomersAndRequiredHeader() throws Exception {
         mvc.perform(get("/api/customer/cart")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/customer/cart").session(session(vendorUserA))).andExpect(status().isForbidden());
         mvc.perform(put("/api/customer/cart/items/" + itemA).session(session(customer)).contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":1}")).andExpect(status().isForbidden());
     }
+    // Tambah, ubah, keepExisting, batas stok, dan hapus.
     @Test void addUpdateKeepExistingStockLimitAndRemove() throws Exception {
         addQty(customer, itemA, "{\"quantity\":1}").andExpect(status().isNoContent());
         addQty(customer, itemA, "{\"quantity\":2,\"keepExisting\":true}").andExpect(status().isNoContent());
@@ -74,6 +78,7 @@ class CustomerCartDatabaseTest {
         mvc.perform(delete("/api/customer/cart/items/" + itemA).session(session(customer)).header("X-Cart-Request", "1")).andExpect(status().isNoContent());
         mvc.perform(get("/api/customer/cart").session(session(customer))).andExpect(jsonPath("$.items").isEmpty());
     }
+    // Checkout membuat satu pesanan per vendor dan mengosongkan keranjang.
     @Test void checkoutCreatesOneOrderPerVendorAndClearsCart() throws Exception {
         addQty(customer, itemA, "{\"quantity\":2}"); addQty(customer, itemB, "{\"quantity\":1}");
         LocalDate start = LocalDate.now().plusDays(5);
@@ -89,6 +94,7 @@ class CustomerCartDatabaseTest {
         assertEquals(1, jdbc.queryForObject("select count(*) from riwayat_status_pesanan where order_id=?", Integer.class, a.get("order_id")));
         assertEquals(0, jdbc.queryForObject("select count(*) from keranjang where user_id=?", Integer.class, customer));
     }
+    // Menolak tanggal salah, keranjang kosong, dan pemesanan melebihi stok.
     @Test void checkoutRejectsBadDatesEmptyCartAndOverbooking() throws Exception {
         LocalDate start = LocalDate.now().plusDays(5);
         checkout(customer, start, start.plusDays(1)).andExpect(status().isConflict()); // keranjang kosong
@@ -101,6 +107,7 @@ class CustomerCartDatabaseTest {
         checkout(customer, start.plusDays(1), start.plusDays(3)).andExpect(status().isConflict());
         checkout(customer, start.plusDays(2), start.plusDays(4)).andExpect(status().isOk()); // tidak tumpang tindih
     }
+    // Alat yang tak tersedia memblokir checkout.
     @Test void unavailableItemBlocksCheckout() throws Exception {
         addQty(customer, itemA, "{\"quantity\":1}");
         jdbc.update("update item set status='nonaktif' where item_id=?", itemA);
@@ -109,6 +116,7 @@ class CustomerCartDatabaseTest {
         checkout(customer, start, start.plusDays(1)).andExpect(status().isConflict());
     }
 
+    // Hanya customer terverifikasi bisa checkout; yang ditolak keranjangnya utuh.
     @Test void onlyVerifiedCustomersCanCheckoutAndBlockedCheckoutPreservesCart() throws Exception {
         addQty(customer, itemA, "{\"quantity\":1}").andExpect(status().isNoContent());
         LocalDate start = LocalDate.now().plusDays(5);

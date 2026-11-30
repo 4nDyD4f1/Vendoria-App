@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../AuthContext';
 import { vendorAssets } from './vendorAssets';
 
+// Menu akun di header (dipakai vendor dan admin) dengan navigasi keyboard dan tombol keluar.
 export default function VendorProfileMenu({ owner, roleLabel = 'Pemilik', menuLabel = 'Menu akun vendor', portal = false, businessName = '' }) {
   const { user, logout } = useAuth();
   const location = useLocation();
@@ -15,6 +16,7 @@ export default function VendorProfileMenu({ owner, roleLabel = 'Pemilik', menuLa
   const root = useRef(null);
   const trigger = useRef(null);
   const menu = useRef(null);
+  // Menu hanya terbuka di halaman tempat ia dibuka, jadi pindah halaman otomatis menutupnya.
   const open = openRoute === location.key;
   const initials = owner.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('');
 
@@ -32,6 +34,7 @@ export default function VendorProfileMenu({ owner, roleLabel = 'Pemilik', menuLa
     };
   }, [open]);
 
+  // Keluar dari akun.
   const leave = async () => {
     if (busy) return;
     setBusy(true);

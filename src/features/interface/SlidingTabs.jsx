@@ -7,6 +7,7 @@ export default function SlidingTabs({ tabs, active, onSelect, label, className =
   const tabList = useRef(null);
   const tabButtons = useRef([]);
 
+  // Ukur posisi tab aktif agar pil penanda bisa meluncur ke sana.
   useLayoutEffect(() => {
     const update = () => {
       const button = tabButtons.current[active];

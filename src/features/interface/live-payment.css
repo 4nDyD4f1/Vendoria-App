@@ -1,4 +1,5 @@
 /* /pembayaran/bank dan /booking/terkonfirmasi; memakai token & kelas .cart-* dari live-cart.css */
+/* Daftar tagihan pembayaran. */
 .pay-orders ul { list-style: none; margin: 16px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .pay-orders li { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-radius: 16px; background: #fbf7f3; }
 .pay-orders li > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

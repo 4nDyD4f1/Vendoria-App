@@ -1,3 +1,4 @@
+/* Bilah pencarian katalog. */
 .vendoria-interface .live-catalog-search-wrap { display: block !important; height: auto !important; min-width: 0; width: 100%; padding: 12px 16px !important; border: 1px solid #eee4dc; border-radius: 20px !important; box-shadow: 0 3px 12px #3a2a2103; }
 .live-catalog-search { display: grid; grid-template-columns: minmax(180px,1fr) minmax(160px,192px) minmax(160px,192px) auto; gap: 10px; align-items: center; width: 100%; }
 .live-catalog-query { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 0 4px; color: #8b7668; }
@@ -18,6 +19,7 @@
 .live-catalog-location-help button:disabled { opacity: .6; cursor: wait; }
 .live-catalog-location-note { font-size: 11px; color: #6f6058; line-height: 1.7; margin: 8px 0 0; }
 .live-catalog-location-note:empty { display: none; }
+/* Susunan kartu alat. */
 .vendoria-interface .live-catalog-grid { display: grid !important; grid-template-columns: repeat(auto-fill,minmax(min(270px,100%),1fr)) !important; grid-template-rows: none !important; gap: 24px; height: auto !important; width: 100% !important; }
 .live-catalog-card { position: relative; min-width: 0; background: white; border: 1px solid #f1e9e2; border-radius: 24px; padding: 8px; display: flex; flex-direction: column; transition: transform .25s cubic-bezier(.2,.7,.3,1), box-shadow .25s ease, border-color .25s ease; }
 .live-catalog-photo { display: block; position: relative; width: 100%; height: 192px; overflow: hidden; border-radius: 16px; background: #f1e9e2; }
@@ -52,12 +54,14 @@
 .live-catalog-status svg { margin: 0 auto 12px; }
 .live-catalog-status h2 { font-size: 17px; margin-bottom: 8px; color: #3a2a21; }
 .live-catalog-status button { margin-top: 16px; padding: 10px 18px; border: 1px solid #d9c3b2; border-radius: 10px; background: #fffaf5; color: #3a2a21; cursor: pointer; }
+/* Kontrol halaman. */
 .vendoria-interface .live-catalog-pagination { display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 16px; height: auto; width: 100%; margin: 28px 0 8px; padding: 0; }
 .live-catalog-pagination span { white-space: nowrap; }
 .live-catalog-pagination strong { font-weight: 600; color: #3a2a21; }
 .live-catalog-pagination span { font-size: 12px; color: #6f6058; }
 .live-catalog-pagination button { border: 1px solid #ddcfc4; background: white; color: #3a2a21; border-radius: 10px; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
 .live-catalog-pagination button:disabled { opacity: .4; cursor: default; }
+/* Penyesuaian layar kecil. */
 @media(max-width: 900px) {
   .live-catalog-search { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
   .live-catalog-query { grid-column: 1/-1; }

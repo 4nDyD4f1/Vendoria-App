@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/admin/dashboard; all fixture rows roll back. */
+// Test integrasi database untuk dashboard admin.
 @SpringBootTest
 @Transactional
 class AdminDashboardDatabaseTest {
@@ -30,6 +31,7 @@ class AdminDashboardDatabaseTest {
 	private long vendorUser, customer, admin;
 	private String token;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -59,6 +61,7 @@ class AdminDashboardDatabaseTest {
 				.andReturn().getResponse().getContentAsString());
 	}
 
+	// Hanya admin.
 	@Test
 	void adminOnly() throws Exception {
 		mvc.perform(get("/api/admin/dashboard")).andExpect(status().isUnauthorized());
@@ -67,6 +70,7 @@ class AdminDashboardDatabaseTest {
 
 	private static long num(DocumentContext json, String path) { return json.read(path, Number.class).longValue(); }
 
+	// Ringkasan mencerminkan pesanan, deposit, klaim, dan ulasan.
 	@Test
 	void summaryReflectsOrdersDepositsClaimsAndReviews() throws Exception {
 		var before = summary();

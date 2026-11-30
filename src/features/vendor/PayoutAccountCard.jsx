@@ -5,6 +5,7 @@ import { getPayoutAccount, payoutBanks, savePayoutAccount } from './vendorPayout
 import Skeleton from '../../components/Skeleton';
 
 // Rekening tujuan pencairan dana vendor (satu rekening). Nomor lengkap tidak pernah dikembalikan server.
+// Kartu rekening pencairan: tampilkan, tambah, atau ganti.
 export default function PayoutAccountCard({ notify }) {
   const location = useLocation();
   const card = useRef(null);
@@ -16,6 +17,7 @@ export default function PayoutAccountCard({ notify }) {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Muat rekening tersimpan.
   useEffect(() => {
     const life = new AbortController();
     getPayoutAccount().then(value => { if (!life.signal.aborted) setState({ value, error: '' }); })
@@ -23,11 +25,13 @@ export default function PayoutAccountCard({ notify }) {
     return () => life.abort();
   }, []);
   const ready = Boolean(state.value);
+  // Tautan dengan #rekening-pencairan menggulir ke kartu ini setelah data siap.
   useEffect(() => { if (ready && location.hash === '#rekening-pencairan') card.current?.scrollIntoView({ block: 'center' }); }, [ready, location.hash]);
 
   const { value } = state;
   const showForm = value?.business && (editing || !value.account);
   const setField = (key, next) => { setDraft(current => ({ ...current, [key]: next })); setErrors(current => ({ ...current, [key]: '' })); setFormError(''); };
+  // Simpan rekening; error per field berasal dari validasi server.
   const submit = async event => {
     event.preventDefault();
     if (pending.current) return;
@@ -41,6 +45,7 @@ export default function PayoutAccountCard({ notify }) {
     } finally { pending.current = false; setBusy(false); }
   };
 
+  // Isi kartu mengikuti keadaan: memuat, belum ada bisnis, ada rekening, atau form.
   return <section className="v-card v-settings-form" id="rekening-pencairan" ref={card} aria-busy={busy}>
     <div className="v-section-heading">
       <div className="v-heading-icon"><Landmark size={20} /></div>

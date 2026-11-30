@@ -10,6 +10,7 @@ import Skeleton from '../../components/Skeleton';
 
 const accountText = payout => payout.bank ? `${payout.bank} ${payout.account}` : '—';
 
+// Modal konfirmasi pencairan; bila belum ada rekening, arahkan untuk menautkan.
 function RequestModal({ listing, onClose, onDone }) {
   const { account, available } = listing;
   const [error, setError] = useState('');
@@ -41,6 +42,7 @@ function RequestModal({ listing, onClose, onDone }) {
   </Modal>;
 }
 
+// Modal rincian satu pencairan.
 function DetailModal({ payout, onClose }) {
   return <Modal title={`Detail pencairan ${payout.id}`} onClose={onClose}>
     <dl className="vendor-orders-details">
@@ -60,6 +62,7 @@ function DetailModal({ payout, onClose }) {
   </Modal>;
 }
 
+// Halaman pencairan dana vendor.
 export default function VendorPayoutsPage({ segments, onLoaded, notify }) {
   const navigate = useNavigate();
   const [listing, setListing] = useState(null);
@@ -80,6 +83,7 @@ export default function VendorPayoutsPage({ segments, onLoaded, notify }) {
     return () => lifecycle.abort();
   }, [refresh, onLoaded]);
 
+  // Filter, paginasi, dan penjumlahan dilakukan di browser.
   const items = listing?.items || [];
   const keyword = search.trim().toLowerCase();
   const filtered = items.filter(item => (!status || item.status === status) && (!keyword || [item.id, item.order, item.bank, item.owner].some(value => (value || '').toLowerCase().includes(keyword))));
@@ -91,6 +95,7 @@ export default function VendorPayoutsPage({ segments, onLoaded, notify }) {
   if (segments[1] && (!/^[0-9]+$/.test(routeId) || segments[2])) return <Navigate to="/vendor/pencairan" replace />;
   if (routeId && listing && !viewing && !target) return <Navigate to="/vendor/pencairan" replace />;
   const closeDetail = () => { setViewing(null); if (routeId) navigate('/vendor/pencairan', { replace: true }); };
+  // Penanda bahwa bisnis ada tetapi rekening belum ditautkan.
   const noAccount = listing && listing.account.business && !listing.account.account;
 
   return <div className="vendor-orders">

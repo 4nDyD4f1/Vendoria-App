@@ -1,3 +1,4 @@
+/* Dropdown buatan sendiri untuk kategori, urutan, acara, dan lokasi. */
 .vendoria-interface .catalog-dropdown {
   flex-shrink: 0;
   overflow: visible;
@@ -43,6 +44,7 @@
 .vendoria-interface .home-search-field .home-search-field-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
 .vendoria-interface .home-search-field-copy > small { color: #827064; font-size: 8px; font-weight: 400; line-height: 13px; letter-spacing: .65px; text-transform: uppercase; }
 .vendoria-interface .home-search-field-copy > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 19px; }
+/* Opsi di dalam menu. */
 .catalog-dropdown-option { transition: background-color .15s; }
 .catalog-dropdown-menu {
   position: fixed;
@@ -93,12 +95,14 @@
 .vendoria-interface .catalog-category-chip[aria-pressed=false] { background: #ede1d9 !important; color: #6f6058 !important; }
 .vendoria-interface .catalog-category-chip[aria-pressed=true] { background: #3a2a21 !important; color: #fff !important; }
 .vendoria-interface .catalog-category-chip p { color: inherit !important; }
+/* Animasi buka menu. */
 @keyframes catalog-dropdown-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
   .catalog-dropdown-menu { animation: none; }
   .vendoria-interface .catalog-dropdown-trigger, .vendoria-interface .catalog-dropdown-chevron { transition: none; }
   .catalog-dropdown-option { transition: none; }
 }
+/* Penyesuaian layar kecil. */
 @media (max-width: 900px) {
   .vendoria-interface .home-search-field::after { top: auto; bottom: -4px; left: 12px; right: 12px; width: auto; height: 1px; }
   .vendoria-interface [data-node-id="84:4775"] { flex-direction: column; align-items: stretch; gap: 18px; }

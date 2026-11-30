@@ -24,15 +24,19 @@ class AdminBootstrap implements ApplicationRunner {
 		this.jdbc = jdbc; this.email = email.trim(); this.password = password.trim();
 	}
 
+	// ApplicationRunner: dijalankan sekali setelah aplikasi selesai start.
 	@Override public void run(ApplicationArguments args) { create(); }
 
 	/** @return true bila admin dibuat/dinaikkan pada pemanggilan ini. */
 	boolean create() {
+		// Tidak dikonfigurasi -> diam.
 		if (email.isEmpty() && password.isEmpty()) return false;
+		// Validasi nilai dari environment.
 		if (!email.matches("[^@\s]+@[^@\s]+") || email.length() > 255 || password.length() < 8 || password.length() > 72) {
 			log.error("BOOTSTRAP_ADMIN diabaikan: email tidak valid atau password bukan 8-72 karakter");
 			return false;
 		}
+		// Sudah ada admin -> tidak melakukan apa pun.
 		if (Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from pengguna where role='admin')", Boolean.class))) return false;
 		// Akun biasa ber-email sama dinaikkan (password lamanya tetap); bila tak ada, buat baru.
 		int promoted = jdbc.update("update pengguna set role='admin', status_akun='Aktif', updated_at=now() where lower(email)=lower(?)", email);

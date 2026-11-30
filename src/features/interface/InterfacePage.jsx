@@ -32,6 +32,7 @@ import LiveOrders from './LiveOrders';
 import { useCart } from './useCart';
 import Skeleton from '../../components/Skeleton';
 
+// Berkas desain JSON dimuat hanya saat dibutuhkan, lalu disimpan agar tidak diunduh ulang.
 const loaders = import.meta.glob('./designs/[0-9]*.json', { import: 'default' });
 const loaded = new Map();
 function loadDesign(nodeId) {
@@ -41,6 +42,7 @@ function loadDesign(nodeId) {
 function DesignScreen({ screen }) {
   return <DesignNode node={use(loadDesign(screen.nodeId))} />;
 }
+// Pilih komponen: layar dengan data nyata memakai komponen Live..., sisanya dirender dari desain.
 function ScreenContent({ screen, preview, initialRentalTab, initialAccountTab, initialAccountModal, productId: id }) {
   if (screen.key === 'home' && !preview) return <LiveHome loadDesign={loadDesign} />;
   if (screen.key === 'blog') return <BlogArticle slug={id} />;
@@ -58,17 +60,20 @@ function ScreenContent({ screen, preview, initialRentalTab, initialAccountTab, i
   return <DesignScreen screen={screen} />;
 }
 function normalized(value) { return value.toLowerCase().replace(/\([^)]*\)/g, '').trim(); }
+// Cari produk yang dimaksud dari posisi tombol yang diklik.
 function productId(ancestors) {
   const card = [...ancestors].reverse().find(n => /ProductCard|Article|Sidebar/.test(n.name || ''));
   const text = nodeText(card);
   return products.find(p => text.toLowerCase().includes(p.name.toLowerCase()))?.id || 5;
 }
 
+// Pengendali halaman berbasis desain: menyimpan state layar dan menerjemahkan klik menjadi aksi.
 export default function InterfacePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
   const { user, loading, logout } = useAuth();
+  // Mode pratinjau dipakai untuk meninjau desain apa adanya.
   const preview = location.pathname.startsWith('/interface-review/');
   const screen = preview ? screenByKey[params.screenKey] || screenByKey.home : resolveScreen(location.pathname);
   const [fields, setFields] = useState({});
@@ -97,6 +102,7 @@ export default function InterfacePage() {
   const duration = rentalDates.start && rentalDates.end ? Math.max(1, Math.ceil((new Date(rentalDates.end) - new Date(rentalDates.start)) / 86400000)) : 3;
   const activeImage = currentProduct ? catalogEntries.find(entry => entry.title === currentProduct.name)?.image : null;
 
+  // Efek saat layar berganti: judul, reset state, dan posisi gulir.
   useEffect(() => {
     const previousTitle = document.title;
     document.title = `${screen.title} | Vendoria`;
@@ -120,6 +126,7 @@ export default function InterfacePage() {
     if (dialog) contentRef.current?.querySelector('[role=dialog] button')?.focus();
   }, [dialog]);
 
+  // Pemberitahuan singkat dan navigasi.
   const notify = message => {
     setToast(message);
     clearTimeout(notificationTimer.current);
@@ -135,6 +142,7 @@ export default function InterfacePage() {
     if (/^(https?:|mailto:|tel:)/.test(target)) { window.location.assign(target); return; }
     navigate(href(target));
   };
+  // Menentukan halaman tujuan dari nama/label tombol desain.
   const targetFor = ({ node, label, ancestors }) => {
     const name = node.name || '';
     const t = normalized(label);
@@ -206,6 +214,7 @@ export default function InterfacePage() {
     return null;
   };
 
+  // Pencarian dan pemilihan berkas.
   const search = () => {
     if (screen.key === 'home') go('/catalog');
     else notify('Hasil pencarian diperbarui.');
@@ -216,6 +225,7 @@ export default function InterfacePage() {
     fileInput.current.multiple = /bukti|minimal 2/i.test(label);
     fileInput.current.click();
   };
+  // Penanganan klik tombol untuk semua layar desain.
   const action = ({ node, label, ancestors, index, target }) => {
     const name = node.name || '';
     const text = normalized(label);
@@ -310,6 +320,7 @@ export default function InterfacePage() {
     setDialog({ title: label || name.replace(/^Button - /, '') || 'Detail', body: help ? 'Tim Vendoria membantu proses pemesanan, dokumentasi kondisi barang, dan penyelesaian klaim. Hubungi halo@vendoria.id atau +62 812-8800-4420.' : 'Tampilan ini menggunakan data contoh sesuai desain Figma. Perubahan dilakukan dalam pratinjau lokal.' });
   };
 
+  // Filter kartu produk dan penggantian teks contoh dengan data nyata.
   const matchesProduct = node => {
     const text = normalized(nodeText(node));
     const keyword = normalized(filter.keyword || '');
@@ -352,6 +363,7 @@ export default function InterfacePage() {
   // Vendor/admin pages and their descendants are public; other access checks remain in place.
   const publicBackoffice = /^\/(?:vendor|admin)(?:\/|$)/.test(location.pathname);
   const enforceAccess = !preview && !publicBackoffice;
+  // Pengalihan URL lama dan pemeriksaan akses sebelum render.
   if (!preview && location.pathname === '/wishlist/kosong') return <Navigate to="/wishlist" replace />;
   if (!preview && /^\/notifikasi(?:\/menu)?\/?$/.test(location.pathname)) return <Navigate to="/" replace state={{ customerNotificationsOpen: true }} />;
   if (!preview && ['rental-faq', 'rental-policy'].includes(screen.key)) return <Navigate to="/cara-sewa" replace state={{ rentalTab: screen.key }} />;

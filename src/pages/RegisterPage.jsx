@@ -10,6 +10,7 @@ import { authDestination } from '../authDestination';
 const PHONE_RE = /^08\d{8,11}$/;
 const cleanPhone = (v) => v.replace(/[\s-]/g, ''); // izinkan "0812-3456-7890" / "0812 3456 7890"
 
+// Validasi seluruh form pendaftaran; mengembalikan pesan per field (objek kosong = valid).
 const validate = ({ fullName, email, whatsapp, password, agreedToTerms }) => {
   const errors = {};
   if (!fullName.trim()) errors.fullName = 'Nama wajib diisi';
@@ -28,8 +29,10 @@ const validate = ({ fullName, email, whatsapp, password, agreedToTerms }) => {
   return errors;
 };
 
+// Halaman pendaftaran customer atau vendor.
 const RegisterPage = () => {
   const [searchParams] = useSearchParams();
+  // ?role=vendor memilih tab vendor sejak awal.
   const [accountType, setAccountType] = useState(() => searchParams.get('role') === 'vendor' ? 'vendor' : 'customer');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -43,6 +46,7 @@ const RegisterPage = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  // Error dihitung ulang setiap render; ditampilkan hanya untuk field yang sudah disentuh.
   const errors = validate({ fullName, email, whatsapp, password, agreedToTerms });
   const touch = (field) => setTouched((t) => ({ ...t, [field]: true }));
   const fieldError = (field) =>
@@ -50,6 +54,7 @@ const RegisterPage = () => {
       <p id={`register-${field}-error`} className="auth-error">{errors[field]}</p>
     ) : null;
 
+  // Skor kekuatan kata sandi 0-4: panjang, huruf besar, angka, simbol.
   const getPasswordStrength = (pwd) => {
     let score = 0;
     if (pwd.length >= 8) score++;
@@ -61,6 +66,7 @@ const RegisterPage = () => {
 
   const strength = getPasswordStrength(password);
 
+  // Kirim: tandai semua field disentuh, batalkan bila masih ada error.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched({ fullName: true, email: true, whatsapp: true, password: true, terms: true });
@@ -78,6 +84,7 @@ const RegisterPage = () => {
       });
       navigate(authDestination(user.role), { replace: true });
     } catch (err) {
+      // Gabungkan pesan error per field dari server.
       const detail = Object.values(err.errors ?? {}).join(', ');
       setServerError(detail ? `${err.message}: ${detail}` : err.message); // mis. 409 "Email sudah terdaftar"
     } finally {
@@ -90,6 +97,7 @@ const RegisterPage = () => {
       <div className="auth-content">
         <div className="auth-heading"><p className="auth-eyebrow">LANGKAH PENDAFTARAN</p><h2>Buat Akun Vendoria</h2><p>Mulai perjalanan event yang lebih aman dan terorganisir.</p></div>
         <form onSubmit={handleSubmit} noValidate className="auth-form">
+          {/* Pilihan jenis akun. */}
           <div>
             <p className="auth-role-label" id="register-role-label">1. Pilih Jenis Akun</p>
             <div className="auth-role-options" role="group" aria-labelledby="register-role-label">
@@ -97,6 +105,7 @@ const RegisterPage = () => {
               <button type="button" onClick={() => setAccountType('vendor')} aria-pressed={accountType === 'vendor'} className="auth-role"><Sparkles size={18} strokeWidth={1.6} /><span><strong>Vendor Penyedia</strong><small>Saya ingin menyewakan alat</small></span></button>
             </div>
           </div>
+          {/* Data diri. */}
           <div className="auth-identity">
             <p className="auth-identity-title">2. Lengkapi Identitas Diri</p>
             <div className="auth-field">
@@ -122,6 +131,7 @@ const RegisterPage = () => {
                 <input id="register-password" name="password" autoComplete="new-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} onBlur={() => touch('password')} placeholder="Minimal 8 karakter" className="auth-input" aria-invalid={Boolean(touched.password && errors.password)} aria-describedby={touched.password && errors.password ? 'register-password-hint register-password-error' : 'register-password-hint'} />
                 <button type="button" onClick={() => setShowPassword(!showPassword)} className="auth-eye" aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
+              {/* Indikator kekuatan kata sandi. */}
               <div className="auth-strength">
                 <div className="auth-strength-bars" aria-label={`Kekuatan kata sandi: ${strength} dari 4`}>
                   {[1, 2, 3, 4].map((level) => <div key={level} className={password.length > 0 && strength >= level ? strength <= 1 ? 'bg-red-400' : strength <= 2 ? 'bg-orange-400' : strength <= 3 ? 'bg-yellow-400' : 'bg-green-500' : 'bg-[#E8DDD0]'} />)}
@@ -131,6 +141,7 @@ const RegisterPage = () => {
               {fieldError('password')}
             </div>
           </div>
+          {/* Persetujuan syarat dan ketentuan. */}
           <div>
             <label className="auth-check auth-terms"><input type="checkbox" checked={agreedToTerms} onChange={(e) => setAgreedToTerms(e.target.checked)} aria-invalid={Boolean(touched.terms && errors.terms)} aria-describedby={touched.terms && errors.terms ? 'register-terms-error' : undefined} /><span>Saya menyetujui Syarat &amp; Ketentuan serta Kebijakan Privasi &amp; Deposit Vendoria.</span></label>
             {fieldError('terms')}

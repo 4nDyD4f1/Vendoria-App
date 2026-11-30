@@ -1,6 +1,7 @@
 import styles from './designStyles';
 
 export { descendants, nodeText } from './treeWalk';
+// Kelas gaya untuk sebuah node desain.
 export function nodeClass(node) { return styles[node.style] || ''; }
 
 // Flexible tracks preserve Figma's column ratios at 1280px while allowing narrower viewports.

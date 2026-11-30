@@ -1,6 +1,7 @@
 import { blogPosts } from '../../data/blogPosts';
 // Each entry corresponds to one non-authentication frame on Figma's "versi revisi" page.
 // Keep distinct states addressable so they can be reviewed without changing source code.
+// Tiap baris: [kunci, path, id node desain, judul, peran yang diwajibkan].
 export const screens = [
   ['home', '/', '84:3400', 'Beranda'],
   ['catalog', '/catalog', '84:4705', 'Katalog alat event'],
@@ -72,6 +73,7 @@ export const screens = [
   ['notification-menu', '/notifikasi/menu', '109:21462', 'Popover notifikasi'],
 ].map(([key, path, nodeId, title, role]) => ({ key, path, nodeId, title, role, backoffice: role === 'vendor' || role === 'admin' }));
 
+// Cari layar untuk sebuah URL: cocok persis dulu, lalu pola dinamis, terakhir beranda.
 export const screenByKey = Object.fromEntries(screens.map(screen => [screen.key, screen]));
 export function resolveScreen(pathname) {
   const exact = screens.find(screen => screen.path === pathname);

@@ -1,5 +1,6 @@
 import { api } from '../../api';
 
+// API pengaturan pemilik, profil bisnis, dan keamanan akun.
 const base = '/api/vendor/settings';
 const headers = { 'X-Vendor-Settings': '1' };
 

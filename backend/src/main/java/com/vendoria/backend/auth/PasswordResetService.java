@@ -26,6 +26,7 @@ import com.vendoria.backend.TooManyRequestsException;
 @Service
 class PasswordResetService {
 
+	// Masa berlaku OTP dan token reset, jeda kirim ulang, serta batas percobaan/pengiriman.
 	static final long OTP_TTL_MS = 10 * 60_000;
 	static final long RESEND_COOLDOWN_MS = 60_000;
 	static final long GRANT_TTL_MS = 10 * 60_000;
@@ -34,12 +35,15 @@ class PasswordResetService {
 	static final int MAX_SENDS_PER_HOUR = 5;
 	private static final int PURGE_ABOVE = 10_000;
 
+	// OTP aktif per email.
 	private record Otp(String code, long expiresAt, int attempts, long sentAt) {
 	}
 
+	// Hitungan pengiriman per email dalam jendela 1 jam.
 	private record Sends(long windowStart, int count) {
 	}
 
+	// Token reset yang diterbitkan setelah OTP benar.
 	private record Grant(String email, long expiresAt) {
 	}
 
@@ -73,10 +77,12 @@ class PasswordResetService {
 		Pengguna p = repo.findByEmail(email).orElse(null);
 		long now = nowMillis.getAsLong();
 
+		// Tahap 1: cek jeda 60 detik sejak kiriman sebelumnya.
 		Otp prev = otps.get(email);
 		if (prev != null && now - prev.sentAt < RESEND_COOLDOWN_MS) {
 			throw new TooManyRequestsException(seconds(prev.sentAt + RESEND_COOLDOWN_MS - now));
 		}
+		// Tahap 2: hitung kuota pengiriman per jam.
 		Sends s = sends.compute(email, (k, old) -> old == null || now - old.windowStart >= HOUR_MS
 				? new Sends(now, 1)
 				: new Sends(old.windowStart, old.count + 1));
@@ -84,8 +90,10 @@ class PasswordResetService {
 			throw new TooManyRequestsException(seconds(s.windowStart + HOUR_MS - now));
 		}
 
+		// Tahap 3: buat kode 6 digit dan simpan (disimpan juga untuk email tak terdaftar).
 		String code = String.format("%06d", random.nextInt(1_000_000));
 		otps.put(email, new Otp(code, now + OTP_TTL_MS, 0, now));
+		// Email tak terdaftar: berhenti diam-diam, tidak ada email yang dikirim.
 		if (p == null) return;
 		try {
 			mailer.sendOtp(p.getEmail(), code, UUID.randomUUID().toString());
@@ -100,7 +108,9 @@ class PasswordResetService {
 		String email = AuthService.normalize(rawEmail);
 		long now = nowMillis.getAsLong();
 		boolean[] benar = { false };
+		// compute() atomik: dua request paralel tidak bisa sama-sama memakai satu OTP.
 		otps.compute(email, (k, o) -> {
+			// Kedaluwarsa atau tidak ada -> hapus entri.
 			if (o == null || o.expiresAt <= now) {
 				return null;
 			}
@@ -108,14 +118,17 @@ class PasswordResetService {
 				benar[0] = true;
 				return null; // OTP sekali pakai
 			}
+			// Salah: tambah hitungan, hapus bila sudah mencapai batas percobaan.
 			return o.attempts + 1 >= MAX_ATTEMPTS ? null : new Otp(o.code, o.expiresAt, o.attempts + 1, o.sentAt);
 		});
 		if (!benar[0]) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kode OTP salah atau sudah kedaluwarsa");
 		}
+		// Bersihkan token kedaluwarsa bila peta membesar.
 		if (grants.size() > PURGE_ABOVE) {
 			grants.values().removeIf(g -> g.expiresAt <= now);
 		}
+		// Token reset = 32 byte acak, di-encode aman untuk URL.
 		byte[] raw = new byte[32];
 		random.nextBytes(raw);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
@@ -123,16 +136,19 @@ class PasswordResetService {
 		return token;
 	}
 
+	// Tahap akhir: menukar token dengan kata sandi baru.
 	void resetPassword(String token, String newPassword) {
 		Grant g = grants.remove(token); // sekali pakai
 		if (g == null || g.expiresAt <= nowMillis.getAsLong()) {
 			throw sesiTidakValid();
 		}
+		// Cari akun pemilik token lalu simpan hash kata sandi baru.
 		Pengguna p = repo.findByEmail(g.email).orElseThrow(PasswordResetService::sesiTidakValid);
 		repo.updatePassword(p.getUserId(), encoder.encode(newPassword));
 		throttle.recordSuccess(g.email); // cabut penundaan login akibat salah-password sebelumnya
 	}
 
+	// Satu pesan error untuk semua kegagalan token.
 	private static ResponseStatusException sesiTidakValid() {
 		return new ResponseStatusException(HttpStatus.BAD_REQUEST,
 				"Sesi reset kata sandi tidak valid atau sudah kedaluwarsa. Ulangi dari awal.");

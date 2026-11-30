@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
+// Endpoint CRUD akun administrator.
 @RestController
 @RequestMapping("/api/admin/administrators")
 class AdministratorController {
@@ -30,22 +31,26 @@ class AdministratorController {
 		this.service = service;
 	}
 
+	// GET daftar admin.
 	@GetMapping
 	List<AdministratorResponse> daftar(HttpServletRequest http) {
 		return service.daftar(aktor(http));
 	}
 
+	// POST tambah admin (201).
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	AdministratorResponse tambah(@Valid @RequestBody AdministratorRequest req, HttpServletRequest http) {
 		return service.tambah(aktor(http), req);
 	}
 
+	// PUT ubah admin.
 	@PutMapping("/{id}")
 	AdministratorResponse ubah(@PathVariable Long id, @Valid @RequestBody AdministratorRequest req, HttpServletRequest http) {
 		return service.ubah(aktor(http), id, req);
 	}
 
+	// DELETE hapus admin (204).
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void hapus(@PathVariable Long id, HttpServletRequest http) {

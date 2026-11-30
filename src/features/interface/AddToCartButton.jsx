@@ -5,6 +5,7 @@ import { useAuth } from '../../AuthContext';
 import { addToCart, setCartQuantity, useCart } from './useCart';
 import './catalog-cart.css';
 
+// Tombol tambah ke keranjang; disembunyikan untuk vendor dan admin.
 export default function AddToCartButton({ item, compact = false, quantity }) {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -14,9 +15,11 @@ export default function AddToCartButton({ item, compact = false, quantity }) {
   const [state, setState] = useState({ pending: false, message: '', success: false, celebrate: false });
   if (user && user.role !== 'customer') return null;
   const className = compact ? 'catalog-cart-button' : 'live-catalog-cart';
+  // Tamu diarahkan login lebih dulu.
   if (!loading && !user) return <Link className={className} to="/login" state={{ message: 'Masuk sebagai customer untuk menambahkan alat ke keranjang.' }} aria-label={`Masuk untuk menambahkan ${item.name} ke keranjang`} title="Masuk untuk menambahkan ke keranjang"><ShoppingCart size={18} aria-hidden="true" />{compact ? <Plus size={10} className="catalog-cart-plus" aria-hidden="true" /> : 'Masuk untuk menyewa'}</Link>;
   const inCart = cart.items.some(entry => entry.id === String(item.id));
   const label = inCart ? `Lihat ${item.name} di keranjang` : `Tambah ${item.name} ke keranjang`;
+  // Tambahkan alat dan tampilkan umpan balik.
   const add = async event => {
     event.stopPropagation();
     if (pending.current) return;

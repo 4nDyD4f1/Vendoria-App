@@ -2,6 +2,7 @@ package com.vendoria.backend.auth;
 
 import jakarta.validation.constraints.*;
 
+// DTO klaim vendor.
 final class VendorClaimDtos {
   /** status: diajukan | ditinjau | disetujui | ditolak | selesai. next = status berikutnya yang boleh diset vendor (null = tidak ada). amount = DP pesanan. */
   record Claim(String id, String order, String customer, String reason, String date, long amount,

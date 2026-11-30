@@ -7,6 +7,7 @@ import CatalogWishlistButton from './CatalogWishlistButton';
 import AddToCartButton from './AddToCartButton';
 import './live-catalog.css';
 
+// Format rupiah, foto dengan cadangan bila gagal dimuat, dan kartu alat.
 export const money = value => `Rp${Number(value).toLocaleString('id-ID')}`;
 
 export function Photo({ item }) {
