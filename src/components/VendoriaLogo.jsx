@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
+// Logo Vendoria (ikon SVG + tulisan) yang menuju beranda; variant mengatur warnanya.
 export default function VendoriaLogo({ variant = 'dark', size = 'md' }) {
   const isDark = variant === 'dark';
 

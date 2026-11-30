@@ -5,6 +5,7 @@ import AuthLayout from '../components/AuthLayout';
 import { api } from '../api';
 import { EMAIL_RE } from '../validation';
 
+// Penanda langkah 1-2-3 alur pemulihan akun; dipakai juga halaman OTP dan reset.
 const StepIndicator = ({ currentStep }) => {
   const steps = [1, 2, 3];
   return (
@@ -29,6 +30,7 @@ const StepIndicator = ({ currentStep }) => {
   );
 };
 
+// Langkah 1: minta kode OTP ke email.
 const ForgotPasswordPage = () => {
   const [email, setEmail] = useState('');
   const [touched, setTouched] = useState(false);
@@ -38,6 +40,7 @@ const ForgotPasswordPage = () => {
 
   const emailInvalid = !EMAIL_RE.test(email.trim());
 
+  // Kirim email lalu pindah ke halaman OTP sambil membawa alamat email lewat state router.
   const handleSubmit = async (e) => {
     e.preventDefault();
     setTouched(true);

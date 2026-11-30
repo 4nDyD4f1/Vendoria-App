@@ -14,6 +14,7 @@ const homeRemoved = /^(Baca artikel|Daftar Area Operasional|Lihat Selengkapnya T
 // Hero search bar, "PILIHAN TERBAIK DI BOGOR", both pairs of slider arrows and the page dots.
 const homeHidden = new Set(['84:3512', '84:3574', '84:3575', '84:3770', '84:3925']);
 const categoryText =value => value.replace(/\([^)]*\)/g, '').trim().toLowerCase();
+// Tentukan label sebuah input dari nama node atau teks pembungkusnya.
 function fieldLabel(node, ancestors) {
   const direct = node.name?.split(' - ')[1];
   if (direct) return direct;
@@ -22,6 +23,7 @@ function fieldLabel(node, ancestors) {
   return label.length > 0 && label.length < 100 ? label : node.name || 'Isian';
 }
 
+// Ganti gambar input dari desain dengan input asli yang bisa diisi.
 function NativeField({ node, ancestors, props }) {
   const context = useContext(InterfaceContext);
   const name = node.name || '';
@@ -32,9 +34,11 @@ function NativeField({ node, ancestors, props }) {
   const date = /Date|date|tanggal|mulai|selesai/i.test(`${name} ${label}`) || /^\d{4}-\d{2}-\d{2}$/.test(example);
   const number = /Number|Numeric/.test(name) || /^\d+$/.test(example);
   const search = /Kata kunci|Cari|Search/i.test(name) || /^Cari /i.test(example);
+  // Jenis input ditebak dari nama node dan labelnya.
   const type = password ? 'password' : date ? 'date' : /Phone|Tel|WhatsApp/i.test(`${name} ${label}`) ? 'tel' : /email/i.test(`${name} ${label} ${example}`) ? 'email' : number ? 'number' : 'text';
   const isPlaceholder = /^(Cari |Masukkan|Contoh|contoh|Pilih |Tulis |Gedung|Jalan,)/.test(example);
   let initial = isPlaceholder || password ? '' : example;
+  // Di luar mode pratinjau, isian awal diambil dari data user, bukan teks contoh desain.
   if (!context.preview && context.user) {
     if (example === 'Bagas Arya Pratama') initial = context.user.nama;
     if (example === 'bagas.arya@ipb.ac.id') initial = context.user.email;
@@ -72,6 +76,7 @@ function NativeField({ node, ancestors, props }) {
   return <div {...props} className={`${props.className} design-input${date ? ' design-date-field' : ''}${date && !value ? ' design-date-empty' : ''}`} style={{ ...props.style, ...(classes.includes('absolute') ? {} : { flexShrink: 1 }) }}>{input}{(error || hint) && <small id={`field-note-${node.id}`} className={error ? 'account-field-error' : 'account-field-hint'}>{error || hint}</small>}</div>;
 }
 
+// Ganti dropdown desain dengan dropdown yang berfungsi.
 function NativeSelect({ node, ancestors, props }) {
   const context = useContext(InterfaceContext);
   const label = fieldLabel(node, ancestors);
@@ -103,8 +108,10 @@ function NativeSelect({ node, ancestors, props }) {
   </div>;
 }
 
+// Renderer rekursif: mengubah node desain Figma (JSON) menjadi elemen React.
 export default function DesignNode({ node, ancestors = [], insideControl = false, index = 0 }) {
   const context = useContext(InterfaceContext);
+  // Teks diteruskan ke formatText agar bisa diganti data nyata.
   if (typeof node === 'string' || typeof node === 'number') return context.formatText(String(node), ancestors);
   if (!node) return null;
   const name = node.name || '';
@@ -114,6 +121,7 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
   const chain = [...ancestors, node];
   const isCard = /^(ProductCard|ArticleCard|OrderCard|HandoverCard|Article)$/.test(name);
   const catalogCard = context.screen.key === 'catalog' && name === 'ProductCard';
+  // Aturan penyembunyian node per layar.
   if (context.hidden[node.id]) return null;
   if (!context.preview && context.screen.key.startsWith('product') && name === 'Button' && label.trim() === 'Sewa Sekarang') return null;
   if (context.screen.key === 'home' && (homeHidden.has(node.id) || (/^(Button|Link)/.test(name) && homeRemoved.test(label.trim())))) return null;
@@ -121,6 +129,7 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
   if (name === 'ProductCard' && !context.matchesProduct(node)) return null;
   const isGrid = /(?:^| )(?:inline-)?grid(?: |$)/.test(classes);
   const control = !insideControl && /^(Button(?: - .*)?|Tab|Link(?:\$\d+)?|Switch(?: - .*)?|Menu Item)$/.test(name);
+  // Penyesuaian ukuran tetap dari Figma agar tata letak tetap lentur di layar sempit.
   const fixedHeight = classes.match(/(?:^| )(?:min-)?h-\[([\d.]+)px\]/)?.[1];
   const isMedia = node.children?.some(child => child.tag === 'img') || node.props?.style?.backgroundImage;
   const layoutBlock = fixedHeight && Number(fixedHeight) > 90 && !isMedia && !classes.includes('absolute');
@@ -139,6 +148,7 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
     className: `${classes} design-node${isGrid ? ' design-grid' : ''}${productsGrid ? ' products-grid' : ''}${layoutBlock ? ' design-layout-block' : ''}${wideBlock ? ' design-wide-block' : ''}${absoluteBadge ? ' design-absolute-badge' : ''}${flowBlock ? ' design-flow-block' : ''}${control ? ' design-control' : ''}${pressed ? ' interface-filter-active' : ''}${read ? ' interface-read' : ''}`,
     style,
   };
+  // Layar tertentu boleh mengambil alih render sebuah node.
   const liveNode = context.renderNode?.(node, props);
   if (liveNode !== undefined) return liveNode;
   if (node.props?.['data-wishlist-grid']) props.className += ' wishlist-live-grid';
@@ -155,6 +165,7 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
   if (context.screen.key === 'rental-faq' && Object.keys(context.faqExpanded).length && descendants(node, child => child.name === 'Button' && nodeText(child).trim().endsWith('?')).length) {
     props.style = { ...props.style, height: 'auto', gridTemplateRows: 'none', gridAutoRows: 'auto' };
   }
+  // Modal, gambar, input, dan peran aksesibilitas ditangani per nama node.
   if (name === 'Modal') {
     props.style = { ...style, width: '100%', gridTemplateColumns: 'minmax(0, 1fr)', zIndex: 60 };
     props.role = 'dialog';
@@ -184,11 +195,13 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
   if (name === 'Table') { props.role = 'table'; props['aria-label'] = context.screen.title; }
   if (name === 'Row' || name === 'Table Row') props.role = 'row';
   if (name === 'Table Cell') props.role = 'cell';
+  // Tentukan tag HTML yang dipakai.
   let tag = node.tag;
   if (catalogCard) tag = 'article';
   if (name === 'Footer') tag = 'footer';
   if (name === 'Header') tag = 'header';
   if (name === 'Breadcrumb') { tag = 'nav'; props['aria-label'] = 'Breadcrumb'; }
+  // Tombol dan tautan: aksinya ditentukan oleh InterfacePage.
   if (control) {
     const target = context.targetFor({ node, label, ancestors, index });
     if (!target && Object.keys(context.selected).length && (name === 'Tab' || /^(Semua|Tenda|Sound|Lighting|Dekorasi|Kursi|Panggung|Genset|Furniture)/i.test(label))) {
@@ -222,6 +235,7 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
   }
   if (name === 'Header') props.style = { ...style, width: '100%' };
   const upload = context.uploads[node.id];
+  // Anak node: FAQ buka-tutup, urutan produk, lalu render rekursif.
   let children = node.children;
   const faqOpen = faqQuestion ? context.faqExpanded[faqQuestion.id] ?? node.children.some(child => child.name === 'Paragraph') : false;
   if (faqQuestion && !faqOpen) children = children.filter(child => child.name !== 'Paragraph');
@@ -249,6 +263,7 @@ export default function DesignNode({ node, ancestors = [], insideControl = false
   }
   if (faqQuestion && faqOpen && !children.some(child => child.name === 'Paragraph')) renderedChildren.push(<p key="answer" className="px-5 pb-5 text-[12px] leading-[22px] text-[#6f6058]">{faqAnswers[nodeText(faqQuestion).trim()]}</p>);
   if (productsGrid && !children.some(child => context.matchesProduct(child))) renderedChildren.push(<p key="empty" role="status" className="col-span-full py-8 text-sm text-[#6f6058]">Tidak ada alat yang sesuai. Coba kata kunci atau kategori lain.</p>);
+  // Buat elemennya.
   const result = createElement(tag, props, upload ? <span className="text-xs break-all">{upload.name}</span> : renderedChildren);
   const overlayRoot = name === 'Modal' ? document.querySelector('.vendoria-interface') : null;
   return overlayRoot ? createPortal(result, overlayRoot) : result;

@@ -11,10 +11,12 @@ import './vendor-orders.css';
 import './vendor-handovers.css';
 import Skeleton from '../../components/Skeleton';
 
+// Filter status, nama tahap, dan aturan kapan bukti suatu tahap boleh diubah.
 const filters = ['semua', 'dikonfirmasi', 'berjalan', 'dikembalikan', 'selesai'];
 const phaseLabels = { serah_terima: 'Penyerahan alat', pengembalian: 'Pengembalian alat' };
 const editable = (type, status) => type === 'serah_terima' ? status === 'dikonfirmasi' : ['berjalan', 'dikembalikan'].includes(status);
 
+// Bukti foto satu alat pada satu tahap: daftar foto dan form unggah.
 function EvidenceItem({ item, type, detail, busy, onUpload, onDelete }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
@@ -51,6 +53,7 @@ function EvidenceItem({ item, type, detail, busy, onUpload, onDelete }) {
   </article>;
 }
 
+// Halaman serah terima untuk satu pesanan.
 function HandoverDetail({ orderId, notify, onChanged }) {
   const [state, setState] = useState({ detail: null, error: '' });
   const [refresh, setRefresh] = useState(0);
@@ -68,6 +71,7 @@ function HandoverDetail({ orderId, notify, onChanged }) {
     }).catch(error => { if (!life.signal.aborted) setState(current => ({ ...current, error: error.message })); });
     return () => life.abort();
   }, [orderId, refresh]);
+  // Pembantu menjalankan aksi tulis sambil mencegah klik ganda.
   const run = async (send, message) => {
     if (pending.current) return false;
     const life = lifetime.current;
@@ -86,10 +90,12 @@ function HandoverDetail({ orderId, notify, onChanged }) {
   };
   const { detail, error } = state;
   const order = detail?.order;
+  // Tahap yang ditampilkan mengikuti status pesanan.
   const view = order?.status === 'dikonfirmasi' ? 'serah_terima' : 'pengembalian';
   const evidence = type => detail.items.map(item => <EvidenceItem key={`${item.itemId}:${type}`} item={item} type={type} detail={detail} busy={busy}
     onUpload={(input, photo) => run(() => uploadHandoverEvidence(orderId, { ...input, expectedStatus: order.status }, photo), 'Bukti kondisi tersimpan.')}
     onDelete={setDeleting} />);
+  // Aksi berikutnya yang tersedia; tidak ada bila belum lunas atau sedang dilaporkan.
   const next = order && !order.awaitingSettlement && !order.reportOpen && ({ dikonfirmasi: ['handover', 'Konfirmasi penyerahan & mulai sewa', detail.handoverComplete], berjalan: ['receive', 'Konfirmasi alat telah kembali', detail.returnComplete], dikembalikan: ['complete', 'Selesaikan pemeriksaan & pesanan', detail.returnComplete && !order.hasOpenClaim] })[order.status];
   return <>
     <BackLink to="/vendor/serah-terima">Kembali ke serah terima</BackLink>
@@ -130,6 +136,7 @@ function HandoverDetail({ orderId, notify, onChanged }) {
   </>;
 }
 
+// Daftar pesanan yang perlu serah terima, dengan filter dan pencarian.
 function HandoverList({ onLoaded }) {
   const [status, setStatus] = useState('semua');
   const [query, setQuery] = useState('');
@@ -139,6 +146,7 @@ function HandoverList({ onLoaded }) {
   const [refresh, setRefresh] = useState(0);
   const [state, setState] = useState({ listing: null, error: '', key: null });
   const requestKey = JSON.stringify([status, search, page, size, refresh]);
+  // Debounce pencarian 300 ms.
   useEffect(() => { const timer = setTimeout(() => { setSearch(query.trim()); setPage(1); }, 300); return () => clearTimeout(timer); }, [query]);
   useEffect(() => {
     const life = new AbortController();
@@ -169,6 +177,7 @@ function HandoverList({ onLoaded }) {
   </>;
 }
 
+// Pilih daftar atau detail berdasarkan URL.
 export default function VendorHandoversPage({ segments, onLoaded, notify }) {
   const [version, setVersion] = useState(0);
   const onChanged = useCallback(() => setVersion(value => value + 1), []);

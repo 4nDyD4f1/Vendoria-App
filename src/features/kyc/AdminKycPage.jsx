@@ -11,6 +11,7 @@ import Skeleton from '../../components/Skeleton';
 
 const filters = [['menunggu', 'Menunggu'], ['terverifikasi', 'Terverifikasi'], ['ditolak', 'Ditolak'], ['semua', 'Semua']];
 
+// Halaman antrean KYC untuk admin: filter status, pencarian, halaman, dan modal pemeriksaan.
 export default function AdminKycPage({ segments, onLoaded }) {
   const navigate = useNavigate();
   const [status, setStatus] = useState('menunggu');
@@ -22,17 +23,21 @@ export default function AdminKycPage({ segments, onLoaded }) {
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState(null);
+  // Kunci permintaan; data dianggap sedang dimuat selama kunci terakhir belum sama.
   const requestKey = JSON.stringify([status, query, page, size, refresh]);
   const result = loaded.result;
   const loading = loaded.key !== requestKey;
   const error = loading ? '' : loaded.error;
+  // Nomor pengajuan bisa datang dari URL (/admin/kyc/KYC-12) atau dari klik baris.
   const routeId = segments[1]?.replace(/^KYC-/i, '');
   const id = selected || (/^[0-9]+$/.test(routeId || '') ? routeId : null);
 
+  // Debounce pencarian 250 ms.
   useEffect(() => {
     const timer = setTimeout(() => { setQuery(search); setPage(1); }, 250);
     return () => clearTimeout(timer);
   }, [search]);
+  // Muat daftar; hasil permintaan lama diabaikan setelah efek dibersihkan.
   useEffect(() => {
     const lifecycle = new AbortController();
     listKyc({ status, q: query, page, size }).then(value => {
@@ -44,10 +49,12 @@ export default function AdminKycPage({ segments, onLoaded }) {
     return () => { lifecycle.abort(); };
   }, [status, query, page, size, refresh, onLoaded, requestKey]);
 
+  // URL yang tidak dikenal dikembalikan ke daftar.
   if (segments[1] && (!/^[0-9]+$/.test(routeId) || segments[2])) return <Navigate to="/admin/kyc" replace />;
   const close = () => { setSelected(null); if (routeId) navigate('/admin/kyc', { replace: true }); };
   const tabs = filters.map(([key, label]) => ({ key: `admin-kyc-${key}`, label: `${label}${result ? ` (${result.counts[key] || 0})` : ''}` }));
 
+  // Tampilan: judul, tab status, toolbar, daftar, paginasi, lalu modal.
   return <div className="admin-kyc">
     <PageHeading eyebrow="PEMERIKSAAN IDENTITAS" title="Verifikasi KYC" description="Tinjau dokumen customer dan vendor, lalu berikan keputusan verifikasi." />
     <SlidingTabs tabs={tabs} active={filters.findIndex(([key]) => key === status)} onSelect={index => { setStatus(filters[index][0]); setPage(1); setNotice(''); }} label="Filter status KYC" className="admin-kyc-status-tabs" />

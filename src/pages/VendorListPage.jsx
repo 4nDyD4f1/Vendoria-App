@@ -17,12 +17,14 @@ import {
 } from 'lucide-react';
 import { vendors } from '../data/mockData';
 
+// Direktori vendor publik. Datanya contoh statis dari mockData, bukan dari backend.
 export default function VendorListPage() {
   const [selectedCity, setSelectedCity] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
 
   const cities = ['Semua', 'Bogor', 'Depok', 'Tangerang', 'Bekasi'];
 
+  // Saring berdasarkan kota, lalu kata kunci pada nama, spesialisasi, atau lokasi.
   const filteredVendors = vendors.filter((v) => {
     if (selectedCity !== 'Semua' && v.city !== selectedCity) return false;
     if (searchQuery.trim() !== '') {
@@ -39,6 +41,7 @@ export default function VendorListPage() {
   return (
     <div className="bg-[#FDF8F2] min-h-screen text-[#35261F] pb-16">
       
+      {/* Jejak navigasi. */}
       {/* 1. BREADCRUMB */}
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-3.5">
         <nav className="flex items-center gap-1.5 text-xs text-[#8C7A6B]">
@@ -50,6 +53,7 @@ export default function VendorListPage() {
 
       <div className="max-w-[1160px] mx-auto px-4 sm:px-6 space-y-6">
         
+        {/* Kartu judul halaman. */}
         {/* 2. HEADER CARD */}
         <div className="bg-white rounded-[28px] p-6 sm:p-8 border border-[#EBE2D9] shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -75,6 +79,7 @@ export default function VendorListPage() {
             </div>
           </div>
 
+          {/* Pencarian dan pilihan kota. */}
           {/* Search bar & City filter tabs */}
           <div className="mt-6 pt-6 border-t border-[#F5EEE8] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             
@@ -110,6 +115,7 @@ export default function VendorListPage() {
           </div>
         </div>
 
+        {/* Daftar kartu vendor. */}
         {/* 3. VENDOR CARDS GRID */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredVendors.map((vendor) => (
@@ -205,6 +211,7 @@ export default function VendorListPage() {
           ))}
         </div>
 
+        {/* Ajakan bergabung sebagai vendor. */}
         {/* 4. JOIN VENDOR MITRA PROMO CARD */}
         <div className="bg-[#3B2A22] text-white rounded-[28px] p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xs">
           <div className="space-y-2 max-w-xl">

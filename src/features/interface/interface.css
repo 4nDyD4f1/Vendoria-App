@@ -1,7 +1,9 @@
+/* Huruf yang dipakai halaman berbasis desain. */
 @font-face{font-family:VendoriaPoppins;src:url('/assets/figma/poppins-regular.ttf') format('truetype');font-weight:400;font-display:swap}
 @font-face{font-family:VendoriaPoppins;src:url('/assets/figma/poppins-medium.ttf') format('truetype');font-weight:500;font-display:swap}
 @font-face{font-family:VendoriaPoppins;src:url('/assets/figma/poppins-semibold.ttf') format('truetype');font-weight:600;font-display:swap}
 @font-face{font-family:VendoriaPoppins;src:url('/assets/figma/poppins-bold.ttf') format('truetype');font-weight:700;font-display:swap}
+/* Variabel dan gaya dasar halaman desain. */
 .vendoria-interface{--interface-ink:#3a2a21;--interface-muted:#6f6058;--interface-cream:#fdf8f1;--interface-card:#f5ede8;--interface-line:#ede1d9;font-family:VendoriaPoppins,Poppins,sans-serif;color:var(--interface-ink);background:var(--interface-cream);min-height:100vh;line-height:22px;position:relative}
 .vendoria-interface *{box-sizing:border-box}
 .vendoria-interface .design-surface{width:100%;max-width:1536px;margin-inline:auto}
@@ -70,6 +72,7 @@
 .vendoria-interface .interface-review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .vendoria-interface .interface-review-grid a{padding:20px;background:#f5ede8;border:1px solid #ede1d9;border-radius:18px;display:flex;flex-direction:column;gap:6px}
 .vendoria-interface .interface-review-grid small{font-size:11px;color:#6f6058;overflow-wrap:anywhere}
+/* Penyesuaian layar kecil. */
 @media(max-width:1100px){
   .vendoria-interface .interface-header-inner{padding-inline:24px;gap:12px}
   .vendoria-interface .interface-nav button{padding-inline:12px}
@@ -128,6 +131,7 @@
   .vendoria-interface.interface-review{padding:24px}
   .vendoria-interface.interface-review h1{font-size:30px}
 }
+/* Tampilan cetak: sembunyikan navigasi. */
 @media print{.vendoria-interface .interface-header,.vendoria-interface .interface-demo-note,.vendoria-interface .design-control{display:none!important}}
 
 /* /akun: kepala profil dirancang untuk teks contoh (posisi & lebar tetap); dibuat mengalir agar data asli tidak bertumpuk/terpotong */
@@ -139,6 +143,7 @@
 .vendoria-interface [data-node-id="109:14214"]>*{width:auto!important}
 
 /* /akun: panel menu bergeser masuk dari arah menu yang dipilih */
+/* Panel akun dengan animasi geser. */
 .vendoria-interface .account-panel-viewport{width:100%;overflow-x:clip}
 .vendoria-interface .account-tab-panel{width:100%;min-width:0;animation:account-slide .34s cubic-bezier(.22,1,.36,1) both}
 @keyframes account-slide{from{opacity:0;transform:translateX(calc(32px * var(--account-slide-direction,1)))}to{opacity:1;transform:translateX(0)}}

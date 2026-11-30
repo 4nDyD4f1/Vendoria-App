@@ -1,5 +1,6 @@
 import { nodeText } from './designTree';
 
+// Tab halaman akun, serta id node desain untuk field profil dan tombol simpan.
 export const accountTabs = [
   { key: 'account-profile', label: 'Profil' },
   { key: 'account-security', label: 'Keamanan' },

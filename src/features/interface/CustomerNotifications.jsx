@@ -11,6 +11,7 @@ const headers = { 'X-Customer-Notifications': '1' };
 const icons = { order: Package, kyc: ShieldCheck, payment: CreditCard, refund: Wallet, claim: AlertCircle };
 const time = value => new Date(value).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+// Lonceng notifikasi customer beserta panelnya.
 export default function CustomerNotifications({ open, onOpenChange }) {
   const trigger = useRef(null);
   const panel = useRef(null);
@@ -24,6 +25,7 @@ export default function CustomerNotifications({ open, onOpenChange }) {
   const [busy, setBusy] = useState(false);
   const [position, setPosition] = useState(null);
   const positioned = position !== null;
+  // Muat notifikasi; sequence mengabaikan respons lama.
   const refresh = useCallback(() => {
     const request = ++sequence.current;
     return api(base).then(result => {
@@ -42,6 +44,7 @@ export default function CustomerNotifications({ open, onOpenChange }) {
   }, [refresh]);
   useEffect(() => { if (open) refresh(); }, [open, refresh]);
 
+  // Posisikan panel di bawah tombol.
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
@@ -56,6 +59,7 @@ export default function CustomerNotifications({ open, onOpenChange }) {
     return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
   }, [open]);
   useLayoutEffect(() => { if (open && positioned) panel.current?.focus({ preventScroll: true }); }, [open, positioned]);
+  // Tutup saat klik di luar atau Escape.
   useEffect(() => {
     if (!open) return;
     const outside = event => {
@@ -70,6 +74,7 @@ export default function CustomerNotifications({ open, onOpenChange }) {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('focusin', outside); document.removeEventListener('keydown', escape, true); };
   }, [open, onOpenChange]);
 
+  // Tandai satu notifikasi dibaca lalu buka tujuannya.
   const read = async item => {
     if (busy || item?.read) return;
     setBusy(true); setError('');

@@ -12,12 +12,14 @@ const statuses = {
   semua: 'Semua', menunggu_pembayaran: 'Menunggu pembayaran', menunggu_konfirmasi: 'Menunggu konfirmasi',
   dikonfirmasi: 'Terkonfirmasi', berjalan: 'Sedang disewa', dikembalikan: 'Dikembalikan', selesai: 'Selesai', dibatalkan: 'Dibatalkan',
 };
+// Label status, format uang dan tanggal.
 const label = value => statuses[value] || String(value || '—').replaceAll('_', ' ');
 const money = value => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 2 }).format(Number(value || 0));
 const date = (value, time = false) => value ? new Date(time ? value : `${value}T00:00:00`).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) }) : '—';
 const detailPath = order => `/pesanan/${encodeURIComponent(order.orderId)}`;
 
 // Invalidate older requests on navigation/account changes and revalidate on focus.
+// Hook pemuat data pesanan yang aman terhadap respons basi dan pergantian akun.
 function useOrderResource(url, owner) {
   const control = useRef({ sequence: 0, active: false });
   const [state, setState] = useState({ url: null, owner: null, data: null, error: '', status: 0, loading: false });
@@ -51,6 +53,7 @@ function useOrderResource(url, owner) {
     accept: data => { ++control.current.sequence; setState({ url, owner, data, error: '', status: 0, loading: false }); } };
 }
 
+// Komponen kecil: label status, keadaan memuat, foto, jejak halaman, dan tombol bayar.
 function Status({ value, awaiting }) { return <span className={`co-status co-status-${awaiting ? 'menunggu_pembayaran' : value}`}>{awaiting ? 'Menunggu pelunasan' : label(value)}</span>; }
 function LoadState({ resource, children }) {
   return <>{resource.error && <div className="co-error" role="alert"><p>{resource.error}</p>
@@ -70,6 +73,7 @@ function PayLink({ order }) {
   return order.status === 'menunggu_pembayaran' ? <Link className="co-primary" to={`/keranjang?orders=${encodeURIComponent(order.orderId)}`}>Bayar deposit <ArrowRight size={15} /></Link> : null;
 }
 
+// Daftar pesanan dengan filter status, pencarian, dan halaman.
 function OrdersList({ owner }) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
@@ -102,6 +106,7 @@ function OrdersList({ owner }) {
   </div>;
 }
 
+// Form ulasan setelah pesanan selesai.
 function ReviewForm({ order, owner, onSaved }) {
   const [rating, setRating] = useState('5');
   const [comment, setComment] = useState('');
@@ -127,6 +132,7 @@ function ReviewForm({ order, owner, onSaved }) {
   </form>;
 }
 
+// Bukti foto serah terima atau pengembalian.
 function Evidence({ owner, orderId, mode }) {
   const resource = useOrderResource(`/api/orders/${orderId}/handovers`, owner);
   const type = mode === 'order-return' ? 'pengembalian' : 'serah_terima';
@@ -138,6 +144,7 @@ function Evidence({ owner, orderId, mode }) {
   </>}</LoadState></section>;
 }
 
+// Detail satu pesanan.
 function OrderDetail({ owner, reference, mode }) {
   const resource = useOrderResource(`/api/orders/${encodeURIComponent(reference)}`, owner);
   const data = resource.data;
@@ -167,6 +174,7 @@ function OrderDetail({ owner, reference, mode }) {
   </div>;
 }
 
+// Pilih tampilan sesuai URL: daftar, detail, bukti, atau lapor.
 export default function LiveOrders({ mode }) {
   const { user } = useAuth();
   const { pathname } = useLocation();

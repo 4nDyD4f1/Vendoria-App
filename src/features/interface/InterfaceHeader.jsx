@@ -11,6 +11,7 @@ import CustomerNotifications from './CustomerNotifications';
 const logo = descendants(header, node => node.tag === 'img')[0].props.src;
 const links = [['Beranda', '/'], ['Katalog', '/catalog'], ['Cara Sewa', '/cara-sewa'], ['Pesanan Saya', '/pesanan']];
 
+// Header halaman publik/customer: menu, pencarian, notifikasi, wishlist, keranjang, dan akun.
 export default function InterfaceHeader({ preview, go, activeLabel, cartCount = 0, unread = 3 }) {
   const { user, loading, logout } = useAuth();
   const { items: wishlist, ready: wishlistReady } = useWishlist(user, preview);
@@ -20,6 +21,7 @@ export default function InterfaceHeader({ preview, go, activeLabel, cartCount = 
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationState, setNotificationState] = useState(null);
   const customer = !preview && user?.role === 'customer';
+  // Panel notifikasi hanya terbuka di halaman tempat ia dibuka.
   const notificationOpen = notificationState?.key === location.key ? notificationState.open : Boolean(location.state?.customerNotificationsOpen);
   const setNotificationOpen = value => { setNotificationState({ key: location.key, open: value }); if (value) setProfileOpen(false); };
   const active = location.pathname;

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Armchair, CalendarDays, Check, ChevronDown, Grid2X2, HeartHandshake, LampDesk, LayoutGrid, MapPin, MapPinned, Music2, PanelsTopLeft, PartyPopper, Presentation, Sparkles, Speaker, Star, Tent, TrendingUp } from 'lucide-react';
 import './catalog-dropdown.css';
 
+// Teks tampilan untuk tiap nilai pilihan.
 const presentation = {
   'Semua kategori': { title: 'Semua Kategori', icon: LayoutGrid },
   'Tenda & kanopi': { title: 'Tenda & Kanopi', icon: Tent },
@@ -24,6 +25,7 @@ const presentation = {
   'Semua lokasi': { title: 'Semua lokasi', icon: MapPinned },
 };
 
+// Dropdown buatan sendiri yang tetap bisa dipakai penuh lewat keyboard.
 export default function CatalogDropdown({ kind, options, value, onChange, containerProps }) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -39,6 +41,7 @@ export default function CatalogDropdown({ kind, options, value, onChange, contai
   const label = { category: 'Kategori alat', sort: 'Urutkan', event: 'Jenis acara', location: 'Lokasi layanan' }[kind];
   const heading = { category: 'Kategori alat', sort: 'Urutkan berdasarkan', event: 'Pilih jenis acara', location: 'Pilih lokasi layanan' }[kind];
 
+  // Buka menu dan pilih opsi.
   const show = (index = selectedIndex) => {
     setActiveIndex(index);
     setPosition(null);
@@ -50,6 +53,7 @@ export default function CatalogDropdown({ kind, options, value, onChange, contai
     triggerRef.current?.focus({ preventScroll: true });
   };
 
+  // Hitung posisi menu agar tetap di dalam layar.
   useLayoutEffect(() => {
     if (!open) return;
     const placeMenu = () => {
@@ -83,6 +87,7 @@ export default function CatalogDropdown({ kind, options, value, onChange, contai
     };
   }, [open, kind, home]);
 
+  // Pindahkan fokus dan gulir ke opsi aktif.
   useEffect(() => {
     if (!open) return;
     const dismiss = event => {
@@ -96,6 +101,7 @@ export default function CatalogDropdown({ kind, options, value, onChange, contai
     };
   }, [open]);
 
+  // Tutup saat klik di luar.
   useEffect(() => {
     if (!open) return;
     const option = document.getElementById(`${id}-option-${activeIndex}`);
@@ -105,6 +111,7 @@ export default function CatalogDropdown({ kind, options, value, onChange, contai
     else if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
   }, [open, activeIndex, id]);
 
+  // Navigasi keyboard: panah, Home/End, Enter, Escape, dan ketik huruf awal.
   const handleKeyDown = event => {
     if (event.key === 'Escape') {
       if (open) { event.preventDefault(); event.stopPropagation(); setOpen(false); }

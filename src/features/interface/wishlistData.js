@@ -3,6 +3,7 @@ import catalogEntries from './catalogEntries.json';
 import { descendants, nodeText } from './treeWalk';
 
 // Use a product identity across screens rather than the Figma button's node ID.
+// Susun data alat wishlist dari kartu desain yang diklik, dilengkapi data contoh.
 export function wishlistItemFor(ancestors, currentProduct) {
   const card = [...ancestors].reverse().find(node => /^(ProductCard|Article)$/.test(node.name || ''));
   const text = nodeText(card);

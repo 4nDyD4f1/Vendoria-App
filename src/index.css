@@ -1,5 +1,7 @@
+/* Gaya dasar seluruh aplikasi: memuat Tailwind. */
 @import "tailwindcss";
 
+/* Token tema: huruf dan warna merek. */
 @theme {
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --color-brand-brown: #35261F;
@@ -11,6 +13,7 @@
   --color-brand-subtle: #A39384;
   --color-brand-green: #27AE60;
   --color-brand-red: #B33927;
+/* Warna latar, warna teks, dan huruf bawaan halaman. */
 }
 
 html, body {
@@ -23,6 +26,7 @@ html, body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Utilitas untuk menyembunyikan batang gulir. */
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

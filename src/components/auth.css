@@ -1,3 +1,4 @@
+/* Gaya halaman masuk, daftar, dan pemulihan akun. */
 .vendoria-auth { background: #fdf8f1; color: #3a2a21; }
 .vendoria-auth .auth-main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 48px 40px 64px; }
 .vendoria-auth .auth-card { display: grid; grid-template-columns: minmax(0, 489.27fr) minmax(0, 622.73fr); gap: 24px; padding: 32px; border-radius: 32px; background: #f5ede8; }
@@ -94,6 +95,7 @@
 .vendoria-auth .auth-footer-columns > div > p:not(.auth-footer-description) { margin: 0 0 8px; }
 .vendoria-auth .auth-footer-bottom { display: flex; justify-content: space-between; gap: 24px; max-width: 1200px; margin: 48px auto 0; padding-top: 24px; border-top: .667px solid #fdf8f11f; color: #a9958a; font-size: 10px; line-height: 22px; }
 .vendoria-auth .auth-footer-bottom > div { display: flex; flex-wrap: wrap; gap: 16px; color: #cbbab0; }
+/* Penyesuaian layar kecil. */
 @media (max-width: 1023px) {
   .vendoria-auth .auth-main { padding: 32px 24px 48px; }
   .vendoria-auth .auth-card { padding: 24px; gap: 20px; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }

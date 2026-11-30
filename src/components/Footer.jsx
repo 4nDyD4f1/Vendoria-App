@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Mail, Phone, MapPin } from 'lucide-react';
 
+// Footer halaman biasa: info merek, kategori sewa, bantuan, kontak, dan baris hak cipta.
 export default function Footer() {
   return (
     <footer className="bg-[#3B2A22] text-[#D4C4AE] pt-14 pb-8 border-t border-[#231813]">

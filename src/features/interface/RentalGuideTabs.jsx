@@ -12,6 +12,7 @@ const tabs = [
   { key: 'rental-policy', label: 'Kebijakan Deposit & Proteksi' },
 ];
 
+// Halaman cara sewa, FAQ, dan kebijakan dalam satu tampilan bertab.
 export default function RentalGuideTabs({ loadDesign, initialTab }) {
   const context = useContext(InterfaceContext);
   // Start all imports together, so switching tabs never replaces the page with a loader.
@@ -22,6 +23,7 @@ export default function RentalGuideTabs({ loadDesign, initialTab }) {
   const activeTab = tabs[active];
   const page = pages[active];
 
+  // Pindah tab.
   const select = index => {
     if (index === active) return;
     setDirection(index > active ? 1 : -1);

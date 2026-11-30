@@ -17,10 +17,12 @@ import {
   paymentTypeLabels,
 } from './vendorOrdersApi';
 
+// Label status pesanan; "menunggu pelunasan" diwarnai seperti menunggu pembayaran.
 export function OrderStatusBadge({ status, awaiting }) {
   return <span className={`vendor-order-status vendor-order-status-${awaiting ? 'menunggu_pembayaran' : status}`}><i aria-hidden="true" />{awaiting ? 'Menunggu pelunasan' : orderStatusLabels[status] || status}</span>;
 }
 
+// Bagian rincian pesanan: pelanggan, alat, pembayaran, klaim, dan riwayat status.
 export function OrderDetailSections({ detail }) {
   const { order } = detail;
   return <>
@@ -104,6 +106,7 @@ export function OrderDetailSections({ detail }) {
   </>;
 }
 
+// Kalimat panduan sesuai kondisi pesanan: apa yang bisa dilakukan atau mengapa belum bisa.
 function transitionGuidance(order) {
   if (order.can_process) {
     return `Langkah proses berikutnya: ${order.next_action_label} (${orderStatusLabels[order.status_pesanan]} → ${orderStatusLabels[order.next_status]}).`;
@@ -126,6 +129,7 @@ function transitionGuidance(order) {
   return '';
 }
 
+// Modal untuk memproses atau membatalkan satu pesanan.
 export default function OrderProcessModal({ orderId, onClose, onCompleted }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
@@ -136,6 +140,7 @@ export default function OrderProcessModal({ orderId, onClose, onCompleted }) {
   const dialog = useRef(null);
   const host = document.querySelector('.vendor-workspace') || document.body;
 
+  // Muat detail pesanan.
   useEffect(() => {
     const lifecycle = new AbortController();
     getVendorOrder(orderId)
@@ -144,6 +149,7 @@ export default function OrderProcessModal({ orderId, onClose, onCompleted }) {
     return () => lifecycle.abort();
   }, [orderId]);
 
+  // Aksesibilitas modal: latar dibuat inert, scroll dikunci, fokus masuk lalu dikembalikan.
   useEffect(() => {
     const trigger = document.activeElement;
     const previousOverflow = document.body.style.overflow;
@@ -160,6 +166,7 @@ export default function OrderProcessModal({ orderId, onClose, onCompleted }) {
     };
   }, [host]);
 
+  // Kirim aksi beserta status yang sedang dilihat; klik ganda dicegah.
   const submit = async action => {
     if (pending.current || !detail) return;
     pending.current = true;
@@ -182,6 +189,7 @@ export default function OrderProcessModal({ orderId, onClose, onCompleted }) {
 
   const busy = Boolean(busyAction);
   const order = detail?.order;
+  // Catatan hanya bisa diisi bila ada aksi yang tersedia.
   const canWriteNote = Boolean(order && (order.can_process || order.can_cancel));
 
   return createPortal(

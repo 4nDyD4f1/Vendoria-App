@@ -6,9 +6,11 @@ import { getMyKyc, kycStatus, submitKyc } from './kycApi';
 import './kyc.css';
 import Skeleton from '../../components/Skeleton';
 
+// Field unggah satu foto dengan pratinjau.
 function UploadField({ kind, label, file, onFile, disabled }) {
   const [preview, setPreview] = useState(null);
   const previewUrl = useRef(null);
+  // Bebaskan URL pratinjau saat komponen dilepas.
   useEffect(() => {
     return () => { if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); };
   }, []);
@@ -25,6 +27,7 @@ function UploadField({ kind, label, file, onFile, disabled }) {
   </div>;
 }
 
+// Halaman KYC pengguna (customer maupun vendor).
 export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' }) {
   const { user, refreshUser } = useAuth();
   const [result, setResult] = useState(null);
@@ -36,10 +39,12 @@ export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' 
   const [selfie, setSelfie] = useState(null);
   const [form, setForm] = useState({ nama: user.nama, nik: '', tempat_lahir: '', tanggal_lahir: '', alamat: '', consent: false });
   const pending = useRef(false);
+  // generation: mengabaikan respons lama yang datang terlambat.
   const generation = useRef(0);
   const prefilled = useRef(null);
   const lastKnownStatus = useRef(user.status_verifikasi);
 
+  // Muat status KYC, dan muat ulang saat jendela kembali aktif.
   useEffect(() => {
     const lifecycle = new AbortController();
     const load = () => {
@@ -51,6 +56,7 @@ export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' 
           lastKnownStatus.current = value.status_verifikasi;
           refreshUser().catch(() => {});
         }
+        // Isi form dengan data pengajuan terakhir, sekali per pengajuan.
         if (value.latest?.identity && prefilled.current !== value.latest.submission.kyc_id) {
           prefilled.current = value.latest.submission.kyc_id;
           setForm(current => ({ ...value.latest.identity, consent: current.consent }));
@@ -62,6 +68,7 @@ export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' 
     return () => { lifecycle.abort(); window.removeEventListener('focus', load); };
   }, [user.user_id, refreshUser]);
 
+  // Selama menunggu keputusan, cek status tiap 20 detik (kecuali tab tersembunyi).
   useEffect(() => {
     if (result?.status_verifikasi !== 'menunggu') return;
     const timer = setInterval(() => {
@@ -74,6 +81,7 @@ export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' 
     return () => clearInterval(timer);
   }, [result?.status_verifikasi, refreshUser]);
 
+  // Validasi ukuran dan tipe foto di sisi klien (server tetap memeriksa lagi).
   const choose = (file, setter) => {
     setError('');
     if (file && (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(file.type))) {
@@ -81,6 +89,7 @@ export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' 
     }
     setter(file); return Boolean(file);
   };
+  // Kirim pengajuan.
   const submit = async event => {
     event.preventDefault();
     if (pending.current) return;
@@ -98,9 +107,11 @@ export default function UserKycPage({ backTo = '/akun', backLabel = 'Akun Saya' 
     } finally { pending.current = false; setBusy(false); }
   };
   const status = result?.status_verifikasi || 'belum_diverifikasi';
+  // Form dikunci selama menunggu atau sudah terverifikasi.
   const locked = status === 'menunggu' || status === 'terverifikasi';
   const StatusIcon = status === 'terverifikasi' ? CheckCircle2 : status === 'ditolak' ? XCircle : Clock;
 
+  // Tampilan: status saat ini atau form pengajuan, plus panduan.
   return <div className="kyc-user-page">
     <nav className="kyc-breadcrumb" aria-label="Breadcrumb"><Link to={backTo.startsWith('/vendor/') ? '/vendor/dashboard' : '/'}>{backTo.startsWith('/vendor/') ? 'Dashboard' : 'Beranda'}</Link><span>/</span><Link to={backTo}>{backLabel}</Link><span>/</span><span>Verifikasi KYC</span></nav>
     <header className="kyc-page-heading"><div><p className="kyc-eyebrow">KEAMANAN IDENTITAS</p><h1>Verifikasi KYC Identitas</h1><p>Lengkapi identitas dan dokumen untuk verifikasi akun Anda.</p></div><span className={`kyc-status kyc-status-${status}`}><StatusIcon size={16} />{kycStatus[status]}</span></header>

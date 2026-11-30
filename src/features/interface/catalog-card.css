@@ -1,3 +1,4 @@
+/* Kartu produk katalog. */
 .vendoria-interface .catalog-product-card {
   position: relative;
   isolation: isolate;
@@ -16,6 +17,7 @@
 .vendoria-interface .catalog-product-card .wishlist-toggle { z-index: 2; }
 .vendoria-interface .catalog-product-card > .design-node:first-child img:not([src$=".svg"]) { transition: transform .35s cubic-bezier(.2,.7,.3,1); }
 .vendoria-interface .catalog-product-card [data-name="Heading 3"] p { transition: color .2s ease; }
+/* Efek saat kursor di atas kartu, hanya untuk perangkat berkursor. */
 @media (hover: hover) and (pointer: fine) {
   .vendoria-interface .catalog-product-card:hover {
     z-index: 2;
@@ -26,6 +28,7 @@
   .vendoria-interface .catalog-product-card:hover [data-name="Heading 3"] p { color: #805b42; }
 }
 .vendoria-interface .catalog-product-card:focus-within { box-shadow: 0 8px 24px -12px #3a2a2133, inset 0 0 0 1px #d9c3b2; }
+/* Matikan gerakan bila diminta pengguna. */
 @media (prefers-reduced-motion: reduce) {
   .vendoria-interface .catalog-product-card,
   .vendoria-interface .catalog-product-card > .design-node:first-child img:not([src$=".svg"]),

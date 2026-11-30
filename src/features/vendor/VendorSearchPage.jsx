@@ -6,12 +6,15 @@ import { searchVendorWorkspace } from './vendorSearchApi';
 import './vendor-search.css';
 import Skeleton from '../../components/Skeleton';
 
+// Jenis data yang bisa dicari, dan pembacaan angka positif dari URL.
 const kinds = [['all', 'Semua kategori'], ['catalog', 'Katalog'], ['orders', 'Pesanan'], ['handovers', 'Serah terima'], ['claims', 'Klaim'], ['payouts', 'Pencairan']];
 const positive = (value, fallback, max) => /^\d+$/.test(value || '') && Number(value) > 0 && Number(value) <= max ? Number(value) : fallback;
 
+// Pencarian global vendor; kata kunci dan filter disimpan di URL.
 export default function VendorSearchPage({ onLoaded }) {
   const [params, setParams] = useSearchParams();
   const q = params.get('q') || '';
+  // Isian input disimpan terpisah dan disinkronkan bila URL berubah.
   const [draft, setDraft] = useState({ source: q, value: q });
   // Reset the local draft when a URL change (including Back/Forward) arrives.
   if (draft.source !== q) setDraft({ source: q, value: q });
@@ -26,6 +29,7 @@ export default function VendorSearchPage({ onLoaded }) {
   const result = current?.data;
   const busy = query !== q || !current;
 
+  // Perbarui URL setelah jeda mengetik.
   useEffect(() => {
     if (query === q) return;
     const timer = setTimeout(() => setParams(previous => {
@@ -47,6 +51,7 @@ export default function VendorSearchPage({ onLoaded }) {
     return () => lifecycle.abort();
   }, [q, kind, page, size, requestKey, onLoaded]);
 
+  // Pembantu mengubah parameter URL.
   const change = (values, replace = false) => {
     const next = new URLSearchParams(params);
     Object.entries({ q: query, ...values }).forEach(([key, value]) => value === '' ? next.delete(key) : next.set(key, String(value)));

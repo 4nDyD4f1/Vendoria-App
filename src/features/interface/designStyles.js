@@ -1,3 +1,5 @@
+// Catatan: berkas ini dibuat otomatis oleh scripts/import-figma-interfaces.mjs; komentar tambahan hilang bila dibuat ulang.
+// Setiap entri adalah satu kombinasi kelas gaya; node desain merujuknya lewat nomor urut (lihat nodeClass di designTree.js).
 // Shared, deduplicated Tailwind styles from the Figma references.
 export default [
   "bg-[#fdf8f1] content-stretch flex flex-col items-start relative size-full",

@@ -3,6 +3,7 @@ import catalogEntries from './catalogEntries.json';
 
 // Complete the local UI catalog so every displayed card resolves to its own detail.
 // These extra identifiers describe the existing design fixtures, not backend records.
+// Produk yang ada di desain tetapi tidak ada di data contoh dibuatkan dari teks kartunya.
 const missing = catalogEntries.filter(entry => !products.some(product => product.name === entry.title));
 const nextId = Math.max(...products.map(product => product.id)) + 1;
 export const catalogProducts = [...products, ...missing.map((entry, index) => {

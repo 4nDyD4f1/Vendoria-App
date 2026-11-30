@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { blogPosts } from '../../data/blogPosts';
 import './home-pages.css';
 
+// Kartu ringkas artikel.
 export function ArticleCard({ post }) {
   return <article className="home-article">
     <img src={post.image} alt="" loading="lazy" />
@@ -14,6 +15,7 @@ export function ArticleCard({ post }) {
   </article>;
 }
 
+// Halaman isi artikel.
 export default function BlogArticle({ slug }) {
   const post = blogPosts.find(item => item.slug === slug); // resolveScreen only routes known slugs here
   return <div className="page-wrap">

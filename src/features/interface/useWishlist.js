@@ -5,6 +5,7 @@ import { wishlistItemFor } from './wishlistData';
 const empty = Object.freeze({ items: [], loading: false, ready: true, error: '', errorStatus: null, accountChanged: false, pending: [], limit: 200 });
 const guest = { subscribe: () => () => {}, getSnapshot: () => empty };
 const stores = new Map();
+// Store pratinjau: hanya di memori, dipakai halaman tinjauan desain.
 const previewListeners = new Set();
 let previewState = { ...empty, items: [wishlistItemFor([])] };
 const previewStore = {
@@ -19,6 +20,7 @@ const previewStore = {
   },
 };
 
+// Store wishlist per akun dari server.
 function accountStore(owner) {
   if (stores.has(owner)) return stores.get(owner);
   const listeners = new Set();
@@ -46,6 +48,7 @@ function accountStore(owner) {
   };
   const quietRefresh = () => { refresh().catch(() => {}); };
   const focus = () => { if (document.visibilityState === 'visible') quietRefresh(); };
+  // Simpan atau hapus satu alat; permintaan ganda untuk alat yang sama digabung.
   const setSaved = (id, saved) => {
     id = String(id);
     if (!/^[1-9]\d{0,18}$/.test(id)) return Promise.reject(new Error('Alat tidak valid. Buka katalog untuk memilih alat.'));
@@ -54,6 +57,7 @@ function accountStore(owner) {
       sequence += 1;
       try {
         await api(`/api/customer/wishlist/${encodeURIComponent(id)}`, { method: saved ? 'PUT' : 'DELETE', headers: { 'X-Wishlist-Request': '1', 'X-Wishlist-Owner': owner } });
+        // Kabari tab lain agar ikut memuat ulang.
         channel?.postMessage({ owner });
         await refresh();
         return saved;
@@ -69,6 +73,7 @@ function accountStore(owner) {
     publish({ pending: [...pending.keys()], error: '' });
     return mutation;
   };
+  // Muat ulang saat jendela difokuskan, tiap 60 detik, dan saat ada pesan dari tab lain.
   const store = {
     getSnapshot: () => state,
     subscribe: listener => {
@@ -99,6 +104,7 @@ function accountStore(owner) {
   return store;
 }
 
+// Hook wishlist: pilih store pratinjau, akun customer, atau tamu.
 export function useWishlist(user, preview = false) {
   const store = preview ? previewStore : user?.role === 'customer' && user.user_id ? accountStore(String(user.user_id)) : guest;
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);

@@ -32,15 +32,19 @@ import './admin-shell.css';
 import Skeleton from '../../components/Skeleton';
 
 // Menu atas sesuai desain Figma. Halaman turunan (kategori, pencairan, pengguna/*) menyalakan menu induknya.
+// Tiap menu: [label, tujuan, awalan path yang membuatnya aktif].
 const nav = [['Dashboard', '', []], ['Verifikasi KYC', 'kyc', ['kyc']], ['Kelola Klaim', 'klaim', ['klaim']], ['Kelola Katalog', 'katalog', ['katalog', 'kategori']], ['Laporan', 'laporan', ['laporan']], ['Pengguna', 'pengguna/pengguna', ['pengguna']]];
 const isActive = (path, route, prefixes) => route === '' ? path === '' || path === 'dashboard' : prefixes.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
 const pageTitles = { '': 'Dashboard', dashboard: 'Dashboard', laporan: 'Laporan transaksi', pencarian: 'Pencarian' };
 const resourceIcons = { kyc: FileCheck2, claims: ClipboardList, catalog: Package, categories: FolderTree, customers: Users, vendors: Building2, administrators: ShieldCheck, payouts: CreditCard };
 
+// Kerangka area admin: memuat data, memilih halaman dari URL, dan menampilkan header serta footer.
 export default function AdminWorkspace() {
   const location = useLocation();
+  // Path relatif terhadap /admin.
   const path = location.pathname.replace(/^\/admin\/?/, '').replace(/\/$/, '');
   const resolved = resolveAdminResource(location.pathname);
+  // Satu objek berisi data semua resource, dipakai dashboard, pencarian, dan halaman daftar.
   const [data, setData] = useState(() => ({ ...structuredClone(adminInitialData), kyc: [], customers: [], vendors: [] }));
   const [notifications, setNotifications] = useState([]);
   const [notificationsReady, setNotificationsReady] = useState(false);
@@ -51,17 +55,22 @@ export default function AdminWorkspace() {
   const owner = { name: user?.nama || 'Admin', email: user?.email, foto_profil: user?.foto_profil };
   const timer = useRef(null);
   const objectUrls = useRef([]);
+  // Nomor id terakhir per resource untuk data yang hanya hidup di browser.
   const counters = useRef(Object.fromEntries(Object.entries(adminInitialData).map(([key, rows]) => [key, Math.max(0, ...rows.map(row => Number(row.id.match(/(\d+)$/)?.[1] || 0)))])));
   const unread = notifications.filter(item => !item.read).length;
   const title = resolved ? adminResources[resolved.key].title : pageTitles[path] || (path.startsWith('notifikasi') ? 'Notifikasi' : 'Halaman admin');
   const viewData = { ...data, categories: data.categories };
   const resourceConfig = Object.fromEntries(Object.entries(adminResources).map(([key, resource]) => [key, { ...resource, icon: resourceIcons[key] }]));
 
+  // Judul tab browser per halaman.
   useEffect(() => { const previous = document.title; document.title = `${title} | Admin Vendoria`; window.scrollTo(0, 0); return () => { document.title = previous; }; }, [location.pathname, title]);
+  // Bersihkan timer dan URL sementara saat area admin ditinggalkan.
   useEffect(() => () => { clearTimeout(timer.current); objectUrls.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
+  // Pemberitahuan singkat yang hilang sendiri.
   const notify = message => { setToast(message); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 4500); };
   // Administrator = data nyata dari backend; dimuat saat workspace dibuka (untuk pencarian) dan dimuat ulang tiap halamannya dibuka.
+  // Penanda halaman aktif; halaman itu memuat datanya sendiri.
   const onAdminPage = resolved?.key === 'administrators';
   const onCategoryPage = resolved?.key === 'categories';
   const onKycPage = resolved?.key === 'kyc';
@@ -70,6 +79,7 @@ export default function AdminWorkspace() {
   const onCatalogPage = resolved?.key === 'catalog';
   const onAccountPage = ['customers', 'vendors'].includes(resolved?.key);
   const accountsLoaded = useCallback(value => setData(current => ({ ...current, customers: value.customers, vendors: value.vendors })), []);
+  // Data resource lain tetap dimuat di latar untuk angka dashboard dan pencarian.
   useEffect(() => {
     if (onAccountPage) return;
     const lifecycle = new AbortController();
@@ -100,6 +110,7 @@ export default function AdminWorkspace() {
   // Notifikasi = antrean KYC/klaim/pencairan yang menunggu (server); dimuat ulang tiap pindah halaman agar ikut keputusan terbaru.
   const loadNotifications = useCallback(() => listNotifications().then(setNotifications).finally(() => setNotificationsReady(true)), []);
   useEffect(() => { loadNotifications().catch(() => {}); }, [location.pathname, loadNotifications]);
+  // Perbarui tampilan lebih dulu; bila server menolak, muat ulang notifikasi.
   const changeNotifications = (send, apply, ids) => {
     if (!ids.length) return;
     setNotifications(apply);
@@ -107,6 +118,7 @@ export default function AdminWorkspace() {
   };
   const readNotification = ids => { const unreadIds = notifications.filter(item => !item.read && ids.includes(item.id)).map(item => item.id); changeNotifications(readNotifications, current => current.map(item => unreadIds.includes(item.id) ? { ...item, read: true } : item), unreadIds); };
   const deleteNotification = id => { changeNotifications(dismissNotifications, current => current.filter(item => item.id !== id), [id]); notify('Notifikasi dihapus.'); };
+  // Ubah hasil KYC server ke bentuk baris tabel umum.
   const kycLoaded = useCallback(value => {
     setKycPendingCount(value.counts.menunggu || 0);
     setData(current => ({ ...current, kyc: value.items.map(item => ({ id: String(item.kyc_id), name: item.nama, email: item.email, phone: item.no_telp || '', type: item.role === 'vendor' ? 'Vendor' : 'Customer', date: item.diajukan_pada.slice(0, 10), status: item.status === 'menunggu' ? 'Menunggu' : kycStatus[item.status] })) }));
@@ -117,6 +129,7 @@ export default function AdminWorkspace() {
     listKyc({ status: 'semua', size: 100 }).then(value => { if (!lifecycle.signal.aborted) kycLoaded(value); }).catch(() => {});
     return () => { lifecycle.abort(); };
   }, [onKycPage, kycLoaded]);
+  // Muat administrator.
   useEffect(() => {
     let stale = false;
     listAdministrators().then(administrators => { if (!stale) setData(current => ({ ...current, administrators })); }, error => { if (!stale && onAdminPage) notify(error.message); });
@@ -133,6 +146,7 @@ export default function AdminWorkspace() {
       .finally(() => { if (!stale) setCategoriesReady(true); });
     return () => { stale = true; };
   }, [onCategoryPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Aksi kategori: simpan atau hapus, lalu muat ulang dari server.
   const saveCategoryRecord = async record => {
     await saveCategory(record); // menolak (throw) bila gagal: form menampilkan pesannya
     await loadCategories();
@@ -146,18 +160,21 @@ export default function AdminWorkspace() {
     const administrators = await listAdministrators();
     setData(current => ({ ...current, administrators }));
   };
+  // Aksi administrator.
   const saveAdmin = async record => {
     const saved = await saveAdministrator(record);
     setData(current => ({ ...current, administrators: record.id ? current.administrators.map(item => item.id === saved.id ? saved : item) : [saved, ...current.administrators] }));
     notify(`Administrator ${record.id ? 'diperbarui' : 'ditambahkan'}.`);
   };
   const removeAdmins = async ids => {
+    // allSettled: tetap muat ulang walau sebagian gagal, lalu laporkan kegagalan pertama.
     const results = await Promise.allSettled(ids.map(deleteAdministrator));
     await loadAdministrators();
     const failed = results.find(result => result.status === 'rejected');
     if (failed) throw failed.reason;
     notify(`${ids.length} administrator dihapus.`);
   };
+  // Simpan umum: resource yang hanya baca diabaikan, sisanya diteruskan ke penyimpanan masing-masing.
   const save = (key, record) => {
     if (['kyc', 'claims', 'catalog', 'payouts', 'customers', 'vendors'].includes(key)) return;
     if (key === 'administrators') return saveAdmin(record);
@@ -170,6 +187,7 @@ export default function AdminWorkspace() {
   };
   const remove = (key, ids) => { if (['kyc', 'claims', 'catalog', 'payouts', 'customers', 'vendors'].includes(key)) return; if (key === 'administrators') return removeAdmins(ids); if (key === 'categories') return removeCategoryRecords(ids); setData(current => ({ ...current, [key]: current[key].filter(item => !ids.includes(item.id)) })); notify(`${ids.length} data dihapus dari pratinjau.`); };
   const upload = file => { const url = URL.createObjectURL(file); objectUrls.current.push(url); return url; };
+  // Pilih isi halaman berdasarkan URL.
   let content;
   if (onKycPage) content = <AdminKycPage segments={resolved.segments} onLoaded={kycLoaded} />;
   else if (onClaimsPage) content = <AdminClaimsPage segments={resolved.segments} onLoaded={claimsLoaded} />;
@@ -184,6 +202,7 @@ export default function AdminWorkspace() {
   else if (['notifikasi', 'notifikasi-menu'].includes(path)) content = notificationsReady ? <VendorNotifications notifications={notifications} onRead={readNotification} onDelete={deleteNotification} /> : <Skeleton label="Memuat notifikasi…" />;
   else content = <><PageHeading title="Halaman tidak ditemukan" /><section className="v-card"><EmptyState title="Alamat workspace tidak tersedia" description="Gunakan menu di samping untuk membuka halaman admin."><Link className="v-button v-button-primary" to="/admin">Kembali ke dashboard</Link></EmptyState></section></>;
 
+  // Tab turunan (pengguna, katalog, laporan).
   const userCounts = { customers: data.customers.length, vendors: data.vendors.length, administrators: data.administrators.length };
   const listView = resolved && !resolved.segments[1];
   const subTabs = !listView && path !== 'laporan' ? null
@@ -191,6 +210,7 @@ export default function AdminWorkspace() {
       : ['catalog', 'categories'].includes(resolved?.key) ? [['Alat', '/admin/katalog', 'catalog'], ['Kategori', '/admin/kategori', 'categories']]
         : path === 'laporan' || resolved?.key === 'payouts' ? [['Transaksi', '/admin/laporan', null], ['Pencairan dana', '/admin/laporan/pencairan', 'payouts']] : null;
 
+  // Susunan tampilan: header, isi, footer, dan pemberitahuan.
   return <div className="vendor-workspace admin-workspace">
     <a className="v-skip-link" href="#admin-main">Langsung ke konten</a>
     <header className="a-header"><div className="a-header-inner">

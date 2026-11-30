@@ -5,6 +5,7 @@ import { api } from '../../api';
 import { needsUnits } from '../shared/reportTypes';
 import Skeleton from '../../components/Skeleton';
 
+// Akibat tiap jenis laporan dan teks status, ditampilkan ke customer.
 const effects = {
   tidak_sampai: 'Bila disetujui, biaya sewa dan deposit dikembalikan 100% dan pesanan dibatalkan.',
   tidak_sesuai: 'Bila disetujui, kembalikan barang ke vendor. Setelah barang diterima, biaya sewa dan deposit dikembalikan 100%.',
@@ -15,6 +16,7 @@ const effects = {
 const statusText = { diajukan: 'Sedang ditinjau admin', ditinjau: 'Sedang ditinjau admin', disetujui: 'Disetujui', ditolak: 'Ditolak', selesai: 'Ditutup' };
 
 /** /pesanan/:ref/lapor: customer melaporkan masalah pada pesanannya untuk diperiksa admin. */
+// Form lapor masalah pesanan dan status laporan yang sudah dikirim.
 export default function OrderReport({ reference }) {
   const path = `/api/orders/${encodeURIComponent(reference)}/reports`;
   const [state, setState] = useState({ form: null, error: '' });
@@ -36,6 +38,7 @@ export default function OrderReport({ reference }) {
   const item = form?.items.find(entry => String(entry.itemId) === itemId);
   const set = key => event => setInput(current => ({ ...current, [key]: event.target.value }));
 
+  // Kirim laporan beserta foto.
   const send = async event => {
     event.preventDefault();
     if (pending.current) return;

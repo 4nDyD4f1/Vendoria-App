@@ -12,6 +12,7 @@ import { useCheckoutKyc } from '../kyc/useCheckoutKyc';
 import './live-cart.css';
 import Skeleton from '../../components/Skeleton';
 
+// Pembantu format rupiah dan tanggal.
 const money = value => `Rp${Number(value).toLocaleString('id-ID')}`;
 const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const addDays = (value, days) => { const date = new Date(`${value}T00:00:00`); date.setDate(date.getDate() + days); return iso(date); };
@@ -26,11 +27,13 @@ function Field({ label, error, hint, children, wide }) {
   return <label className={`cart-field${wide ? ' is-wide' : ''}`}><span>{label}</span>{children}{hint && <small>{hint}</small>}{error && <small className="cart-field-error" role="alert">{error}</small>}</label>;
 }
 
+// Halaman keranjang dan checkout.
 export default function LiveCart() {
   const { user } = useAuth();
   const kyc = useCheckoutKyc();
   const placing = useRef(false);
   const navigate = useNavigate();
+  // ?orders= berarti ada pesanan belum dibayar yang perlu ditinjau lebih dulu.
   const resumeOrders = paymentOrders(useSearchParams()[0].get('orders'));
   const pendingPayment = resumeOrders ? <CartPendingPayment key={`${user.user_id}:${resumeOrders}`} orders={resumeOrders} /> : null;
   const cart = useCart(user);
@@ -44,6 +47,7 @@ export default function LiveCart() {
   const [errors, setErrors] = useState({});
   const [submit, setSubmit] = useState({ pending: false, error: '' });
 
+  // Muat alamat tersimpan.
   useEffect(() => {
     let active = true;
     api('/api/account/addresses').then(items => { if (active) setAddresses({ items, error: '' }); }, error => { if (active) setAddresses({ items: [], error: error.message }); });
@@ -53,6 +57,7 @@ export default function LiveCart() {
   const set = (key, value) => setForm(current => ({ ...current, [key]: value }));
   const saved = addresses.items || [];
   const chosen = saved.find(address => address.id === savedId);
+  // Memilih alamat tersimpan mengisi field venue.
   const choose = id => {
     setSavedId(id);
     const address = saved.find(entry => entry.id === id);
@@ -63,6 +68,7 @@ export default function LiveCart() {
     if (checked) choose(savedId || (saved.find(address => address.primary) || saved[0]).id);
   };
 
+  // Perhitungan lama sewa, subtotal, dan deposit untuk ringkasan (server menghitung ulang saat checkout).
   const days = form.startDate && form.endDate && form.endDate > form.startDate ? Math.round((new Date(form.endDate) - new Date(form.startDate)) / 86400000) : 0;
   const vendors = useMemo(() => [...Map.groupBy(cart.items, entry => entry.vendorId).values()], [cart.items]);
   const usable = cart.items.filter(entry => entry.available);
@@ -77,11 +83,13 @@ export default function LiveCart() {
   const deposit = orders.reduce((sum, order) => sum + cappedDeposit(order.set, order.rent), 0);
   const capped = days > 0 && orders.some(order => order.set > cappedDeposit(order.set, order.rent));
 
+  // Jalankan aksi per baris keranjang.
   const run = async (id, action) => {
     setNotice(''); setBusy(current => [...current, id]);
     try { await action(); } catch (failure) { setNotice(failure.message); } finally { setBusy(current => current.filter(entry => entry !== id)); }
   };
 
+  // Validasi form acara.
   const validate = () => {
     const next = {};
     if (!form.eventName.trim()) next.eventName = 'Nama acara wajib diisi.';
@@ -95,6 +103,7 @@ export default function LiveCart() {
     if (!/^\+?[0-9][0-9 -]{7,18}$/.test(form.picPhone.trim())) next.picPhone = 'Nomor WhatsApp tidak valid.';
     return next;
   };
+  // Checkout: buat pesanan lalu lanjut ke pembayaran.
   const place = async event => {
     event.preventDefault();
     if (placing.current) return;

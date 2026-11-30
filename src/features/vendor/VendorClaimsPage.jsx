@@ -11,24 +11,28 @@ import { isCustomerReport, reportTypes } from '../shared/reportTypes';
 import './vendor-orders.css';
 import Skeleton from '../../components/Skeleton';
 
+// Modal detail klaim atau konfirmasi pemrosesan.
 function ClaimModal({ claim, process, onClose, onProcessed, onChanged }) {
   const [error, setError] = useState('');
   const [reply, setReply] = useState('');
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  // Majukan status klaim.
   const run = async () => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
     try { await processVendorClaim(claim.id, claim.status); onProcessed(claimLabels[claim.next]); }
     catch (reason) { setError(reason.message); pending.current = false; setBusy(false); }
   };
+  // Pembantu aksi lain: tanggapan dan konfirmasi barang kembali.
   const act = async (send, message) => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
     try { await send(); onChanged(message); }
     catch (reason) { setError(reason.message); pending.current = false; setBusy(false); }
   };
+  // Tanggapan hanya sekali, untuk laporan customer yang belum diputuskan.
   const canReply = !process && isCustomerReport(claim) && !claim.response && ['diajukan', 'ditinjau'].includes(claim.status);
   return <Modal title={`${process ? 'Proses' : 'Detail'} klaim ${claim.id}`} onClose={onClose} narrow={process}>
     {process
@@ -58,6 +62,7 @@ function ClaimModal({ claim, process, onClose, onProcessed, onChanged }) {
   </Modal>;
 }
 
+// Halaman klaim vendor.
 export default function VendorClaimsPage({ segments, onLoaded, notify }) {
   const navigate = useNavigate();
   const [claims, setClaims] = useState(null);
@@ -70,6 +75,7 @@ export default function VendorClaimsPage({ segments, onLoaded, notify }) {
   const [dialog, setDialog] = useState(null); // { id, process }
   const routeId = segments[1]?.replace(/^KLM-/i, '');
 
+  // Muat klaim.
   useEffect(() => {
     const lifecycle = new AbortController();
     listVendorClaims().then(value => { if (!lifecycle.signal.aborted) { setClaims(value); setError(''); onLoaded(value); } })
@@ -77,6 +83,7 @@ export default function VendorClaimsPage({ segments, onLoaded, notify }) {
     return () => lifecycle.abort();
   }, [refresh, onLoaded]);
 
+  // Hitungan per tab, filter, pencarian, dan paginasi di browser.
   const keyword = search.trim().toLowerCase();
   const counts = Object.fromEntries(claimFilters.map(([key]) => [key, (claims || []).filter(claim => key === 'semua' || claim.status === key).length]));
   const filtered = (claims || []).filter(claim => (status === 'semua' || claim.status === status) && (!keyword || [claim.id, claim.order, claim.customer, claim.reason].some(value => value.toLowerCase().includes(keyword))));
@@ -89,6 +96,7 @@ export default function VendorClaimsPage({ segments, onLoaded, notify }) {
   if (!dialog && routeId && claims && !targetClaim) return <Navigate to="/vendor/klaim" replace />;
   const close = () => { setDialog(null); if (routeId) navigate('/vendor/klaim', { replace: true }); };
 
+  // Tampilan tab status, daftar, dan modal.
   return <div className="vendor-orders">
     <PageHeading eyebrow="PORTAL VENDOR" title="Klaim" description="Pantau klaim atas pesanan Anda dan majukan statusnya. Keputusan setuju atau tolak dibuat oleh admin." />
     <SlidingTabs

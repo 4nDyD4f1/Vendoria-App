@@ -1,7 +1,9 @@
 /* Rangka admin sesuai Figma (header atas + footer), menggantikan sidebar. Warna dari node 89:2. */
+/* Variabel warna area admin. */
 .admin-workspace { --a-bg: #fdf8f1; --a-ink: #3a2a21; --a-muted: #6f6058; --a-card: #f5ede8; --a-line: #ede1d9; --a-green: #3f6b45; --a-green-bg: #e4efe5; --a-amber: #8a5a0f; --a-amber-bg: #f8ebd3; --a-red: #9c3a30; --a-red-bg: #f5dcd8;
   background: var(--a-bg); color: var(--a-ink); min-height: 100vh; display: flex; flex-direction: column; }
 .admin-workspace .v-skip-link { left: 8px; }
+/* Header dan menu atas. */
 .a-header { position: sticky; top: 0; z-index: 30; background: rgba(253, 248, 241, .97); backdrop-filter: blur(12px); border-bottom: .667px solid rgba(237, 225, 217, .75); }
 .a-header-inner { max-width: 1280px; margin: 0 auto; min-height: 72px; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .a-logo { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -22,6 +24,7 @@
 .a-header .v-user-menu > span { width: 30px; height: 30px; background: var(--a-line); }
 .a-header .v-user-menu strong { font-size: 11px; font-weight: 500; line-height: 22px; }
 .a-header .v-user-menu small, .a-header .v-profile-chevron { display: none; }
+/* Area isi dan judul halaman. */
 .a-main { width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px 32px 80px; flex: 1; min-width: 0; }
 .a-main:focus { outline: none; }
 .a-eyebrow { font-size: 10px; line-height: 18px; font-weight: 500; letter-spacing: 1px; color: var(--a-muted); margin: 0; }
@@ -32,12 +35,14 @@
 .a-pill.is-green { background: var(--a-green-bg); color: var(--a-green); }
 .a-pill.is-amber { background: var(--a-amber-bg); color: var(--a-amber); }
 .a-pill.is-red { background: var(--a-red-bg); color: var(--a-red); }
+/* Kartu statistik. */
 .a-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-top: 32px; }
 .a-stat { position: relative; display: grid; gap: 8px; align-content: start; min-height: 118px; padding: 20px 64px 20px 20px; background: #fff; border-radius: 22px; }
 .a-stat small { font-size: 10px; line-height: 18px; color: var(--a-muted); }
 .a-stat strong { font-size: 21px; line-height: 22px; font-weight: 500; }
 .a-stat em { font-style: normal; font-size: 10px; line-height: 22px; color: var(--a-green); }
 .a-stat-icon { position: absolute; top: 18px; right: 20px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; background: var(--a-card); }
+/* Susunan dashboard: daftar tindakan, grafik, transaksi, dan indikator. */
 .a-dash-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
 .a-dash-col { display: grid; gap: 24px; min-width: 0; }
 .a-panel { background: var(--a-card); border-radius: 30px; padding: 24px; min-width: 0; }
@@ -69,6 +74,7 @@
 .a-health div { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; line-height: 22px; }
 .a-health dt { color: var(--a-muted); }
 .a-health dd { margin: 0; font-weight: 500; }
+/* Tab turunan halaman. */
 .a-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 6px; margin-bottom: 24px; background: var(--a-card); border-radius: 999px; max-width: 100%; }
 .a-tabs a { padding: 10px 18px; border-radius: 999px; font-size: 11px; line-height: 22px; color: var(--a-muted); }
 .a-tabs a.is-active { background: var(--a-ink); color: #fff; }
@@ -78,6 +84,7 @@
 .vendor-workspace .w-footer { background: #3a2a21; color: #cbbab0; border-radius: 32px 32px 0 0; padding: 64px 36px 48px; }
 .vendor-workspace .w-footer a { color: #cbbab0; }
 .vendor-workspace .w-footer a:hover { color: #fdf8f1; }
+/* Isi footer. */
 .w-footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 40px; max-width: 1208px; margin: 0 auto; }
 .w-footer h2 { font-size: 11px; line-height: 26px; font-weight: 500; color: #fdf8f1; margin: 0 0 8px; }
 .w-footer ul { list-style: none; margin: 0; padding: 0; }

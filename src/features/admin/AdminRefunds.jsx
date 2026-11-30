@@ -13,11 +13,13 @@ export default function AdminRefunds() {
   const [reference, setReference] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Muat daftar refund; dipakai lagi sesudah menandai selesai.
   const load = useCallback(() => listRefunds().then(
     items => setState({ items, error: '' }),
     reason => setState({ items: null, error: reason.message })), []);
   useEffect(() => { load(); }, [load]);
 
+  // Buka modal dan kirim referensi transfer.
   const open = item => { setSelected(item); setReference(''); setError(''); };
   const submit = async event => {
     event.preventDefault();
@@ -28,6 +30,7 @@ export default function AdminRefunds() {
     finally { setBusy(false); }
   };
 
+  // Daftar refund beserta rekening tujuan.
   return <section className="v-card" aria-label="Pengembalian dana customer" style={{ marginTop: 24 }}>
     <div className="admin-kyc-toolbar"><h2>Pengembalian dana ke customer</h2></div>
     {state.error ? <p className="kyc-error admin-kyc-list-error" role="alert">{state.error}</p> : !state.items ? <Skeleton variant="list" label="Memuat pengembalian dana…" /> : !state.items.length ? <EmptyState title="Belum ada pengembalian dana" description="Deposit jaminan yang harus dikembalikan akan muncul di sini." />

@@ -5,12 +5,15 @@ import { money } from '../vendor/vendorData';
 import { getDashboard } from './dashboardApi';
 import Skeleton from '../../components/Skeleton';
 
+// Warna label status transaksi.
 const chip = { Selesai: 'green', Terkonfirmasi: 'green', 'Menunggu Pembayaran': 'amber', 'Menunggu Konfirmasi': 'amber', Dibatalkan: 'red' };
 
 // Grafik batang (nilai sewa) + garis (jumlah transaksi), 8 minggu.
+// Grafik digambar manual dengan SVG; caption teks disediakan untuk pembaca layar.
 function VolumeChart({ weekly: weeklyVolume }) {
   const width = 741, height = 285, plotTop = 28, plotBottom = 244, slot = width / weeklyVolume.length;
   const maxValue = Math.max(1, ...weeklyVolume.map(item => item.total)), maxCount = Math.max(1, ...weeklyVolume.map(item => item.count));
+  // Ubah nilai menjadi koordinat y, dan nomor urut menjadi koordinat x.
   const y = (value, max) => plotBottom - (plotBottom - plotTop) * (value / max);
   const x = index => slot * index + slot / 2;
   const caption = weeklyVolume.map(item => `${item.label}: ${money(item.total)}, ${item.count} transaksi`).join('. ');
@@ -27,8 +30,10 @@ function VolumeChart({ weekly: weeklyVolume }) {
   </figure>;
 }
 
+// Tanda strip bila datanya belum ada.
 const dash = (value, format) => value == null ? '—' : format(value);
 
+// Dashboard admin: angka antrean dari data resource, angka uang dari /dashboard.
 export default function AdminDashboard({ data, name }) {
   const [state, setState] = useState({ summary: null, error: '' });
   useEffect(() => {
@@ -38,10 +43,12 @@ export default function AdminDashboard({ data, name }) {
     return () => life.abort();
   }, []);
   const { summary, error } = state;
+  // Hitung antrean yang perlu ditindak.
   const pending = data.kyc.filter(item => item.status === 'Menunggu').length;
   const openClaims = data.claims.filter(item => ['Diajukan', 'Ditinjau'].includes(item.status)).length;
   const payoutRequests = data.payouts.filter(item => item.status === 'Menunggu').length;
   const activeVendors = data.vendors.filter(item => item.status === 'Aktif' && item.businessStatus === 'Aktif').length;
+  // Kartu statistik: [judul, nilai, keterangan, ikon].
   const stats = [
     ['KYC Menunggu', pending, 'Perlu ditinjau', Bell],
     ['Klaim Terbuka', openClaims, 'Menunggu keputusan', CalendarDays],
@@ -49,11 +56,13 @@ export default function AdminDashboard({ data, name }) {
     ['Dana Ditahan di Escrow', dash(summary?.escrow, money), 'Deposit & pelunasan pesanan berjalan', Lock],
     ['Vendor Aktif', activeVendors, 'Akun dan bisnis aktif', Users],
   ];
+  // Daftar tindakan prioritas: [judul, keterangan, tujuan].
   const actions = [
     [`Tinjau ${pending} pengajuan KYC`, 'Antrean verifikasi identitas customer dan vendor', '/admin/kyc'],
     [`Putuskan ${openClaims} klaim terbuka`, 'Deposit ditahan hingga keputusan admin', '/admin/klaim'],
     [`Setujui ${payoutRequests} pencairan vendor`, 'Pengajuan pencairan dana menunggu persetujuan', '/admin/laporan/pencairan'],
   ];
+  // Tampilan: sapaan, statistik, tindakan, grafik, transaksi terbaru, dan indikator.
   return <>
     <header className="a-head">
       <div><p className="a-eyebrow">PANEL ADMIN</p><h1>Selamat datang, {name}</h1><p className="a-lead">Berikut ringkasan aktivitas platform yang perlu diperhatikan hari ini.</p></div>

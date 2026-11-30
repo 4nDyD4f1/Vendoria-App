@@ -11,6 +11,7 @@ import Skeleton from '../../components/Skeleton';
 const heading = settling => <CheckoutHead current={1} crumb="Pembayaran" title={settling ? 'Pelunasan Sewa' : 'Pembayaran Deposit'} subtitle={settling ? 'Lunasi biaya sewa agar vendor bisa menyerahkan alat.' : 'Bayar deposit untuk mengamankan jadwal dan alat sewa Anda.'} />;
 
 /** /pembayaran/bank: tagihan deposit atau pelunasan, lalu pindah ke halaman pembayaran Midtrans. */
+// Halaman pembayaran sebelum diarahkan ke Midtrans.
 export default function LivePayment() {
   const kyc = useCheckoutKyc();
   const [params] = useSearchParams();
@@ -18,6 +19,7 @@ export default function LivePayment() {
   const [state, setState] = useState({ ready: false, data: null, error: '' });
   const [pay, setPay] = useState({ pending: false, error: '' });
 
+  // Muat tagihan untuk pesanan di URL.
   useEffect(() => {
     let active = true;
     api(`/api/customer/payments${orders ? `?orders=${encodeURIComponent(orders)}` : ''}`)
@@ -37,6 +39,7 @@ export default function LivePayment() {
       <Link className="cart-primary" to="/pesanan">Lihat pesanan saya <ArrowRight size={16} /></Link></div></div>;
 
   const { data } = state;
+  // Mulai pembayaran dan pindah ke halaman Midtrans.
   const start = async () => {
     setPay({ pending: true, error: '' });
     try {

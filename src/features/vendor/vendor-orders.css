@@ -1,3 +1,4 @@
+/* Halaman daftar pesanan vendor (kelas ini juga dipakai klaim dan pencairan). */
 .vendor-orders .vendor-orders-status-tabs{width:100%;display:flex;justify-content:flex-start;margin:0 0 24px;padding:0;min-height:0}
 .vendor-orders .rental-tabs-scroll{max-width:100%;overflow-x:auto;scrollbar-width:none;border-radius:999px}
 .vendor-orders .rental-tabs-scroll::-webkit-scrollbar{display:none}
@@ -30,6 +31,7 @@
 .vendor-orders-process-btn{min-height:34px!important;padding:6px 13px!important;font-size:11px!important;border-radius:8px!important}
 
 .vendor-orders-modal-backdrop{z-index:120}
+/* Modal detail dan proses pesanan. */
 .vendor-workspace .vendor-orders-modal{width:820px;max-width:100%;max-height:calc(100dvh - 48px);display:flex;flex-direction:column;overflow:hidden;padding:28px;border-radius:24px}
 .vendor-orders-modal .v-modal-heading,.vendor-orders-modal>.vendor-orders-error,.vendor-orders-modal-actions{flex-shrink:0}
 .vendor-orders-modal .v-modal-heading{align-items:flex-start;margin-bottom:18px}
@@ -71,6 +73,7 @@
 
 .vendor-orders-detail-page .vendor-orders-details{margin-bottom:24px}
 
+/* Penyesuaian layar kecil. */
 @media(max-width:640px){
   .vendor-orders-toolbar{padding:18px;flex-wrap:wrap}
   .vendor-orders-toolbar>label{flex-basis:100%;max-width:none}

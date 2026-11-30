@@ -1,3 +1,4 @@
+// Jawaban FAQ; kuncinya harus sama persis dengan teks pertanyaan di desain.
 export const faqAnswers = {
   'Bagaimana cara memesan alat?': 'Pilih alat di katalog dan masukkan ke keranjang, isi tanggal sewa serta detail acara, lalu klik Buat Pesanan dan bayar deposit dalam 24 jam. KYC harus sudah disetujui.',
   'Apakah saya bisa membatalkan pesanan?': 'Customer belum bisa membatalkan sendiri, hubungi vendor. Vendor bisa membatalkan pesanan yang belum lunas dan deposit dikembalikan. Pesanan juga batal otomatis bila deposit tidak dibayar atau vendor tidak mengonfirmasi dalam 24 jam.',

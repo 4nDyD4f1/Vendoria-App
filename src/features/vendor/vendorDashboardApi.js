@@ -1,6 +1,7 @@
 import { api } from '../../api';
 import { ago } from '../admin/notificationsApi';
 
+// Ringkasan dashboard vendor.
 export const getVendorDashboard = () => api('/api/vendor/dashboard');
 
 // Notifikasi vendor = pesanan/klaim/pencairan yang perlu ditindak (server); 'time' = teks relatif untuk tampilan.

@@ -28,7 +28,9 @@
 .vendoria-interface .account-switch[aria-checked=true] span{transform:translateX(16px)}
 .vendoria-interface .account-switch:focus-visible{outline:2px solid #a58163;outline-offset:3px}
 .vendoria-interface .account-switch:disabled{opacity:.45;cursor:not-allowed}
+/* Penyesuaian layar kecil. */
 @media(max-width:900px){.vendoria-interface .account-security-grid{grid-template-columns:minmax(0,1fr)}}
+/* Gaya isi panel tiap tab akun. */
 .vendoria-interface .account-tab-panel>[data-name=Section],.vendoria-interface .account-tab-panel>[data-name=Container]>[data-name=Section]{padding:28px!important;border:1px solid #ede1d980;border-radius:24px;min-width:0}
 .vendoria-interface .account-tab-panel [data-name='Heading 2']{height:auto!important;min-width:0}
 .vendoria-interface .account-tab-panel [data-name='Heading 2'] p{font-size:28px!important;line-height:1.3!important;letter-spacing:-.8px;white-space:normal!important;text-wrap:balance}
@@ -101,12 +103,15 @@
 .vendoria-interface .account-modal-actions{margin-top:24px}
 .vendoria-interface .account-modal-actions>[data-name=Account]{width:100%!important;height:auto!important;padding:0;display:flex;gap:8px;justify-content:flex-end}
 .vendoria-interface .account-modal-actions [data-name=Button]{width:auto;min-height:44px;height:auto!important}
+/* Animasi buka modal akun. */
 @keyframes account-modal-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @keyframes account-modal-fade{from{opacity:0}to{opacity:1}}
+/* Penyesuaian layar kecil dan preferensi gerakan. */
 @media(max-width:900px){.vendoria-interface .account-tabs-page{padding:20px 20px 48px}.vendoria-interface .account-tab-panel [data-node-id='109:14716']{grid-template-columns:minmax(0,1fr)!important}.vendoria-interface .account-tab-panel [data-node-id='109:15588']{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:640px){.vendoria-interface .account-tabs-page{padding-bottom:40px}.vendoria-interface .account-tab-panel>[data-name=Section],.vendoria-interface .account-tab-panel>[data-name=Container]>[data-name=Section]{padding:22px!important}.vendoria-interface .account-security-card{padding:22px}.vendoria-interface .account-tab-panel [data-name='Heading 2'] p{font-size:24px!important;line-height:1.35!important}.vendoria-interface .account-tab-panel [data-node-id='109:14248'],.vendoria-interface .account-tab-panel [data-node-id='109:15588']{grid-template-columns:minmax(0,1fr)!important;gap:20px}.vendoria-interface .account-tab-panel [data-node-id='109:15579']{padding:0!important}.vendoria-interface .account-tab-panel .profile-incomplete{display:block;margin:8px 0 0;max-width:28em}.vendoria-interface .account-tab-panel .profile-incomplete-sep{display:none}.vendoria-interface .account-tab-panel :is([data-node-id='109:15580'],[data-node-id='109:16076']){flex-direction:column;align-items:flex-start}.vendoria-interface .account-tab-panel [data-node-id='109:16084']>[data-name='Text:align']{flex-basis:100%}.vendoria-interface .account-modal-backdrop{padding:16px}.vendoria-interface .account-modal{padding:28px 24px 24px;border-radius:24px;max-height:calc(100dvh - 32px)}.vendoria-interface .account-modal h2{font-size:22px}.vendoria-interface .account-modal-actions [data-name=Button]{flex:1;min-width:0;padding-inline:16px}.vendoria-interface .account-modal-actions [data-name=Button] p{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.vendoria-interface .account-modal,.vendoria-interface .account-modal-backdrop{animation:none}.vendoria-interface .account-tab-panel [data-name=Button],.vendoria-interface .account-tab-panel [data-name=Article],.vendoria-interface .account-switch,.vendoria-interface .account-switch span{transition:none;transform:none}}
 @media(max-width:640px){.vendoria-interface .account-tabs-page{padding:16px 16px 40px}.vendoria-interface .account-tabs-page [data-node-id='109:14290']>[data-name=Button]{width:100%}}
+/* Daftar riwayat pengembalian dana. */
 .vendoria-interface .account-refund-history{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .vendoria-interface .account-refund-history li{padding:14px 16px;background:var(--interface-card);border-radius:18px;display:grid;gap:2px}
 .vendoria-interface .account-refund-history li>div{display:flex;justify-content:space-between;gap:12px;font-size:13px;line-height:22px}

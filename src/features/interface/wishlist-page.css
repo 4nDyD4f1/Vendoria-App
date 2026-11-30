@@ -1,3 +1,4 @@
+/* Halaman wishlist. */
 .wishlist-page { max-width: 1280px; margin: auto; padding: 24px 40px 64px; color: #3a2a21; }
 .wishlist-page-breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; font-size: 11px; color: #8b7668; }
 .wishlist-page-breadcrumb span { color: #3a2a21; }
@@ -50,5 +51,6 @@
 .wishlist-page-pagination button { width: 40px; height: 40px; display: grid; place-items: center; background: white; border: 1px solid #e7dbd2; border-radius: 10px; cursor: pointer; }
 .wishlist-page-pagination button:disabled { opacity: .4; cursor: default; }
 .wishlist-page a:focus-visible,.wishlist-page button:focus-visible,.wishlist-page select:focus-visible,.wishlist-page-search:focus-within { outline: 2px solid #a58163; outline-offset: 3px; }
+/* Penyesuaian layar kecil. */
 @media(max-width:900px) { .wishlist-page { padding: 20px 24px 48px; } .wishlist-page-hero { align-items: flex-start; flex-direction: column; padding: 26px; } .wishlist-page-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .wishlist-page-filters { grid-template-columns: repeat(3,minmax(0,1fr)); } .wishlist-page-search { grid-column: 1/-1; } .wishlist-page-summary > span:last-child { margin-left: 0; flex-basis: 100%; } }
 @media(max-width:540px) { .wishlist-page { padding-inline: 16px; } .wishlist-page-hero { padding: 24px 20px; } .wishlist-page-hero h1 span { margin-top: 6px; } .wishlist-page-grid { grid-template-columns: minmax(0,1fr); } .wishlist-page-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } .wishlist-page-filters select:last-child { grid-column: 1/-1; } .wishlist-page-empty { padding: 40px 20px; } }

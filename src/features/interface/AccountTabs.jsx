@@ -13,6 +13,7 @@ import './account.css';
 // Menu /akun: satu path, isi panel berganti dengan animasi geser. Tiap menu memakai desain Figma-nya sendiri.
 const pageOf = tree => descendants(tree, node => node.children?.some(child => child.name === 'Breadcrumb'))[0];
 
+// Halaman akun dengan tab profil, keamanan, KYC, alamat, dan rekening.
 export default function AccountTabs({ loadDesign, initialTab, initialModal }) {
   const context = useContext(InterfaceContext);
   const { updateProfile } = useAuth();
@@ -20,6 +21,7 @@ export default function AccountTabs({ loadDesign, initialTab, initialModal }) {
   const pendingSave = useRef(false);
   const [profileErrors, setProfileErrors] = useState({});
   const [profileMessage, setProfileMessage] = useState(null);
+  // Draft profil diikat ke akun agar tidak terbawa bila akun berganti.
   const [profileDraft, setProfileDraft] = useState({ userId: context.user?.user_id, fields: {} });
   const profileValues = profileDraft.userId === context.user?.user_id ? profileDraft.fields : {};
   const setProfileFields = updater => setProfileDraft(current => ({
@@ -33,6 +35,7 @@ export default function AccountTabs({ loadDesign, initialTab, initialModal }) {
   const [active, setActive] = useState(Math.max(0, accountTabs.findIndex(tab => tab.key === initialTab)));
   const [direction, setDirection] = useState(1);
   const kycStatus = context.user?.status_verifikasi || 'belum_diverifikasi';
+  // Teks status KYC.
   const kycCopy = {
     terverifikasi: ['Terverifikasi', 'Identitas Anda terverifikasi. Booking alat aktif.'],
     menunggu: ['Menunggu verifikasi', 'Dokumen Anda sedang ditinjau. Lihat detail KYC untuk memantau statusnya.'],
@@ -41,11 +44,13 @@ export default function AccountTabs({ loadDesign, initialTab, initialModal }) {
   }[kycStatus] || ['Belum diverifikasi', 'Lengkapi verifikasi identitas Anda untuk melanjutkan pemesanan alat.'];
   const page = pages[active];
   const [content, foot] = [page.children[3], pages[0].children[4]];
+  // Pindah tab, mencatat arah animasi.
   const select = index => {
     if (index === active) return;
     setDirection(index > active ? 1 : -1);
     setActive(index);
   };
+  // Validasi dan simpan profil.
   const saveProfile = async event => {
     event.preventDefault();
     if (pendingSave.current) return;
@@ -93,6 +98,7 @@ export default function AccountTabs({ loadDesign, initialTab, initialModal }) {
     },
   };
 
+  // Susunan halaman: tab dan isi panel.
   return <div className={`${nodeClass(pages[0])} design-node account-tabs-page`} data-name="Account" data-kyc-status={kycStatus} style={layoutStyle(pages[0])}>
     {/* kepala profil selalu dari desain pertama (satu-satunya yang dipetakan ke data sesi) */}
     {pages[0].children.slice(0, 2).map(node => <DesignNode key={node.id} node={node} ancestors={[pages[0]]} />)}

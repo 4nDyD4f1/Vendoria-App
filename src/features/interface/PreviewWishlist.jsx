@@ -5,6 +5,7 @@ import { descendants } from './designTree';
 
 const rupiah = amount => `Rp${amount.toLocaleString('id-ID')}`;
 
+// Ubah kartu desain contoh menjadi kartu untuk satu alat.
 function itemCard(template, item, removing) {
   const values = {
     '109:13700': 'Tersedia',
@@ -34,6 +35,7 @@ function itemCard(template, item, removing) {
   return clone(template);
 }
 
+// Isi pohon desain wishlist dengan daftar yang sedang tampil.
 function wishlistTree(tree, visible, saved) {
   const template = descendants(tree, node => node.id === '109:13696')[0];
   const keys = new Set(saved.map(item => item.key));
@@ -64,6 +66,7 @@ function wishlistTree(tree, visible, saved) {
   return clone(tree);
 }
 
+// Wishlist mode pratinjau (hanya di memori) dengan animasi hapus.
 export default function PreviewWishlist({ loadDesign }) {
   const { wishlist, filter } = useContext(InterfaceContext);
   const timers = useRef(new Map());

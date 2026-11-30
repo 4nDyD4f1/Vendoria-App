@@ -1,3 +1,4 @@
+/* Halaman keranjang dan checkout. */
 .cart-page { --ink: #3a2a21; --muted: #6f6058; --soft: #8b7668; --line: #e8ddd3; --field: #f7f1ec; max-width: 1280px; margin: auto; padding: 24px 40px 72px; color: var(--ink); font-size: 14px; }
 .cart-breadcrumb { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; font-size: 12px; color: var(--soft); }
 .cart-breadcrumb span { color: var(--ink); }
@@ -10,10 +11,12 @@
 .cart-steps .is-current { background: var(--ink); color: white; font-weight: 600; }
 .cart-steps .is-current b { background: white; color: var(--ink); }
 .cart-steps .is-done b { background: #dcebd8; color: #3d6039; }
+/* Susunan dua kolom: isi dan ringkasan. */
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
 .cart-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .cart-card { padding: 24px; border: 1px solid var(--line); border-radius: 22px; background: white; }
 .cart-card h2 { margin: 0; font-size: 17px; font-weight: 600; }
+/* Daftar alat per vendor. */
 .cart-vendor { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #f0e7df; }
 .cart-vendor > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cart-vendor p { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
@@ -43,6 +46,7 @@
 .cart-line { text-align: right; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
 .cart-line strong { font-size: 16px; }
 .cart-line small { color: var(--soft); font-size: 12px; }
+/* Form detail acara. */
 .cart-event h2 { font-size: 22px; margin-bottom: 20px; }
 .cart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
 .cart-grid + .cart-saved, .cart-saved + .cart-grid { margin-top: 20px; }
@@ -68,6 +72,7 @@
 .cart-saved-preview strong { color: var(--ink); display: flex; gap: 8px; align-items: center; }
 .cart-saved-preview em { font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #edf6eb; color: #3d6039; }
 .cart-saved-preview small { color: var(--soft); margin-top: 2px; }
+/* Ringkasan biaya dan tombol bayar. */
 .cart-summary { position: sticky; top: 24px; padding: 24px; border: 1px solid var(--line); border-radius: 22px; background: white; display: flex; flex-direction: column; gap: 16px; }
 .cart-summary h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .cart-summary dl { margin: 0; padding: 16px; border-radius: 16px; background: #fbf7f3; display: flex; flex-direction: column; gap: 12px; }

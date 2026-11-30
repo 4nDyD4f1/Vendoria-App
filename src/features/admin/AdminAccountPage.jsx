@@ -5,6 +5,7 @@ import { PageHeading } from '../vendor/VendorUi';
 import { listAccounts } from './accountsApi';
 import Skeleton from '../../components/Skeleton';
 
+// Memuat data akun lalu meneruskannya ke tampilan resource umum.
 export default function AdminAccountPage({ resourceKey, segments, onLoaded }) {
   const { user } = useAuth();
   const [result, setResult] = useState({ data: null, error: '' });

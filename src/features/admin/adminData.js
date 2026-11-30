@@ -1,3 +1,4 @@
+// Pembantu mendefinisikan field form; konfigurasi tiap resource admin dibangun dari sini.
 const field = (key, label, type = 'text', extra = {}) => ({ key, label, type, ...extra });
 const status = (options = ['Aktif', 'Nonaktif']) => field('status', 'Status', 'select', { options });
 const notes = field('notes', 'Catatan', 'textarea', { optional: true });
@@ -6,6 +7,7 @@ const accountPhone = field('phone', 'Nomor WhatsApp', 'tel', { optional: true, m
 const accountPassword = field('password', 'Kata sandi', 'password', { secret: true, maxLength: 72 });
 const accountNotes = { ...notes, maxLength: 4000 };
 
+// Definisi resource: path, judul, kolom, field form, dan aksi yang diizinkan (noCreate, noEdit, noDelete).
 export const adminResources = {
   kyc: { path: 'kyc', title: 'Verifikasi KYC', singular: 'pengajuan KYC', prefix: 'KYC', description: 'Tinjau identitas customer dan vendor sebelum akun terverifikasi.', columns: [['id', 'No. pengajuan'], ['name', 'Nama pemohon'], ['type', 'Jenis akun'], ['date', 'Tanggal pengajuan'], ['status', 'Status']], fields: [field('name', 'Nama pemohon'), field('type', 'Jenis akun', 'select', { options: ['Customer', 'Vendor'] }), field('email', 'Email', 'email'), field('phone', 'Nomor WhatsApp', 'tel'), field('identity', 'Nomor identitas'), field('city', 'Domisili'), field('date', 'Tanggal pengajuan', 'date'), status(['Menunggu', 'Terverifikasi', 'Ditolak']), notes] },
   claims: { path: 'klaim', title: 'Kelola klaim', singular: 'klaim', prefix: 'KLM', live: true, description: 'Tinjau klaim yang masuk, lalu putuskan untuk menyetujui atau menolaknya.', columns: [], fields: [] }, // halaman khusus: AdminClaimsPage
@@ -17,6 +19,7 @@ export const adminResources = {
   payouts: { path: 'laporan/pencairan', title: 'Pencairan dana', singular: 'pencairan', prefix: 'PCR', live: true, description: 'Pantau pencairan dana vendor dari pesanan yang selesai.', columns: [], fields: [] }, // halaman khusus: AdminPayoutsPage
 };
 
+// Data awal. Resource bertanda "data nyata" diisi dari backend.
 export const adminInitialData = {
   kyc: [
     { id: 'KYC-1042', name: 'Nadia Putri', type: 'Customer', email: 'nadia@example.test', phone: '081200000101', identity: '3271 •••• •••• 0012', city: 'Bogor', date: '2026-11-23', status: 'Menunggu', notes: 'Data contoh. Pemeriksaan identitas menunggu peninjauan admin.' },
@@ -40,6 +43,7 @@ export const adminInitialData = {
   payouts: [], // data nyata dari backend (reportsApi.js), bukan data contoh
 };
 
+// Mencocokkan URL admin dengan resource; path terpanjang dicek lebih dulu agar tidak tertukar.
 export function resolveAdminResource(pathname) {
   const relative = pathname.replace(/^\/admin\/?/, '').replace(/\/$/, '').replace(/^pengguna\/customer(?=\/|$)/, 'pengguna/pengguna');
   const entry = Object.entries(adminResources).sort((a, b) => b[1].path.length - a[1].path.length).find(([, resource]) => relative === resource.path || relative.startsWith(`${resource.path}/`));

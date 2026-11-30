@@ -5,15 +5,18 @@ import InterfaceHeader from '../features/interface/InterfaceHeader';
 import '../features/interface/interface.css';
 import './auth.css';
 
+// Logo dan tiga keunggulan yang tampil di panel samping halaman autentikasi.
 const logo = '/assets/figma/99f729440d4864ad6ebc.svg';
 const features = [
   [User, 'Vendor Terverifikasi KYC', 'Identitas mitra diperiksa secara menyeluruh'],
   [Lock, 'Deposit Aman Terkelola', 'Dana tersimpan aman sampai transaksi selesai'],
   [Camera, 'Bukti Foto Kondisi Barang', 'Inspeksi dua arah untuk proteksi bersama'],
 ];
+// Logo beserta nama merek.
 function Brand() {
   return <div className="auth-brand"><img src={logo} alt="" width="40" height="40" /><span>Vendoria</span></div>;
 }
+// Footer khusus halaman autentikasi; tautannya dinonaktifkan dengan atribut inert.
 function AuthFooter() {
   const categories = ['Audio & Sound System', 'Stage Lighting & LED', 'Tenda & Kanopi', 'Panggung & Genset', 'Furnitur & Dekorasi'];
   const guides = ['Cara Pemesanan', 'Verifikasi KTP & KYC', 'Panduan Serah Terima', 'Kebijakan Pengembalian', 'Pusat Bantuan Pelanggan'];
@@ -27,6 +30,7 @@ function AuthFooter() {
     <div className="auth-footer-bottom"><span>© 2026 Vendoria Indonesia. Hak Cipta Dilindungi.</span><div><span>Syarat &amp; Ketentuan</span><span>Kebijakan Privasi</span><Link inert to="/register">Gabung Vendor Mitra</Link></div></div>
   </footer>;
 }
+// Rangka bersama halaman login, daftar, OTP, dan reset kata sandi.
 export default function AuthLayout({ children, badgeText = 'Vendoria Secure', heading = 'Selamat Datang', variant = 'recovery' }) {
   const navigate = useNavigate();
   // These routes sit outside InterfacePage, so nothing else resets the scroll when entering or leaving them.

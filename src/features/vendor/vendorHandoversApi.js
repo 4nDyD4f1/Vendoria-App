@@ -1,5 +1,6 @@
 import { api } from '../../api';
 
+// API serah terima: daftar, detail, unggah dan hapus bukti, lapor kerusakan, konfirmasi tahap.
 const base = '/api/vendor/handovers';
 const headers = { 'X-Handover-Request': '1' };
 

@@ -12,6 +12,7 @@ import { useCart } from './useCart';
 import './live-product.css';
 import Skeleton from '../../components/Skeleton';
 
+// Tab halaman produk dan teks SOP.
 const tabs = [['product', '', 'Deskripsi & Spesifikasi'], ['product-condition', '/kondisi', 'Kondisi Barang & SOP Serah Terima'], ['product-reviews', '/ulasan', 'Ulasan Penyewa'], ['product-policy', '/kebijakan', 'Kebijakan Deposit & Klaim']];
 const sop = [
   ['Pelunasan sebelum serah terima', 'Alat baru diserahkan setelah biaya sewa dibayar penuh.'],
@@ -23,6 +24,7 @@ const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStar
 const nextDay = value => { const date = new Date(`${value}T00:00:00`); date.setDate(date.getDate() + 1); return iso(date); };
 const rating = item => Number(item.rating || 0).toLocaleString('id-ID');
 
+// Panel pemesanan: jumlah, tanggal, perkiraan biaya, dan tambah ke keranjang.
 function Booking({ item }) {
   const { user } = useAuth();
   const cart = useCart(user);
@@ -66,6 +68,7 @@ function Booking({ item }) {
   </aside>;
 }
 
+// Ulasan vendor.
 function Reviews({ item }) {
   const [state, setState] = useState({ items: null, error: '' });
   useEffect(() => {
@@ -84,6 +87,7 @@ function Reviews({ item }) {
   </li>)}</ul>;
 }
 
+// Isi tiap tab.
 function TabPanel({ item, tab }) {
   if (tab === 'product-condition') return <>
     <h2>Kondisi barang &amp; SOP serah terima</h2>
@@ -110,6 +114,7 @@ function TabPanel({ item, tab }) {
   </>;
 }
 
+// Alat lain dari vendor yang sama.
 function Related({ item }) {
   const [items, setItems] = useState([]);
   useEffect(() => {
@@ -128,6 +133,7 @@ function Related({ item }) {
   </section>;
 }
 
+// Halaman detail alat dari database.
 export default function LiveProduct({ id, tab, fallback }) {
   const [state, setState] = useState({ loading: true });
   const [retry, setRetry] = useState(0);

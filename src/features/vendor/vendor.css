@@ -1,3 +1,4 @@
+/* Gaya bersama area kerja vendor dan admin (kelas berawalan v-). */
 .vendor-workspace{--v-ink:#3a2a21;--v-muted:#82756b;--v-line:#e9e3dc;--v-bg:#f8f7f4;--v-soft:#f3eee8;--v-accent:#a58163;font-family:VendoriaPoppins,Poppins,sans-serif;font-size:13px;line-height:1.65;color:var(--v-ink);background:var(--v-bg);min-height:100vh;-webkit-font-smoothing:antialiased}
 .vendor-workspace *{box-sizing:border-box}
 .vendor-workspace :is(button,input,select,textarea){font:inherit}
@@ -36,6 +37,7 @@
 .v-sidebar-footer a{display:flex;align-items:center;gap:10px;min-height:36px;font-size:10px;color:var(--v-muted)}
 .v-sidebar-footer a svg:last-child:not(:first-child){margin-left:auto}
 .v-sidebar-footer a:hover{color:var(--v-ink)}
+/* Rangka isi dan bilah atas. */
 .vendor-shell{margin-left:244px;min-width:0;display:flex;flex-direction:column;min-height:100vh}
 .v-topbar{height:80px;padding:0 32px;background:#fff;border-bottom:1px solid var(--v-line);display:flex;align-items:center;justify-content:space-between;gap:20px}
 .v-topbar-location{display:flex;align-items:center;gap:10px;font-size:11px;min-width:0}
@@ -54,6 +56,7 @@
 .v-user-menu strong{display:block;font-size:11px;font-weight:500;line-height:17px;max-width:100px;overflow:hidden;text-overflow:ellipsis}
 .v-user-menu small{display:block;font-size:9px;color:var(--v-muted)}
 .v-user-menu>svg{margin-left:5px;color:var(--v-muted)}
+/* Menu akun. */
 .v-profile-menu{position:relative;flex:none;z-index:60}
 .v-profile-avatar{overflow:hidden;flex:none}
 .v-profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
@@ -80,6 +83,7 @@
 .v-preview-strip{min-height:38px;padding:8px 32px;background:#f1ede6;border-bottom:1px solid #eae3da;display:flex;align-items:center;gap:12px;font-size:9px;color:#8b7b6b}
 .v-preview-strip>span{display:flex;align-items:center;gap:6px;font-weight:500;color:#76624f;white-space:nowrap}
 .v-preview-strip i{width:5px;height:5px;border-radius:50%;background:#b79c7d}
+/* Area utama dan judul halaman. */
 .v-main{width:100%;max-width:1640px;align-self:center;min-width:0;padding:32px;flex:1}
 .v-main:focus{outline:none}
 .v-workspace-footer{margin-top:12px;padding:20px 32px;display:flex;justify-content:space-between;font-size:9px;color:#a09184;border-top:1px solid var(--v-line)}
@@ -88,6 +92,7 @@
 .v-eyebrow{font-size:9px;letter-spacing:1.4px;font-weight:500;color:#9b8570;margin-bottom:7px!important}
 .v-description{font-size:12px;color:var(--v-muted);margin-top:8px!important;text-wrap:pretty}
 .v-heading-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+/* Tombol. */
 .v-button{min-height:42px;padding:10px 17px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:9px;border:1px solid transparent;font-size:12px!important;font-weight:500;line-height:20px;transition:background-color .16s,box-shadow .16s,transform .16s;white-space:nowrap}
 .v-button svg{flex:none}
 .v-button:hover{box-shadow:0 3px 10px #3a2a210b}
@@ -105,6 +110,7 @@
 .v-text-danger{color:#a44136}
 .v-text-button{color:var(--v-muted)}
 .v-date-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid var(--v-line);border-radius:8px;background:#fff;font-size:10px;color:#8b7c70;white-space:nowrap}
+/* Kartu. */
 .v-card{background:white;border:1px solid var(--v-line);border-radius:14px;min-width:0}
 .v-card h2{font-size:14px;line-height:23px;font-weight:500;letter-spacing:-.2px}
 .v-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}

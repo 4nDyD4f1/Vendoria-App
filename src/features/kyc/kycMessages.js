@@ -1,3 +1,4 @@
+// Judul, pesan, dan tujuan tautan sesuai status KYC dan peran.
 export function kycMessage(status, role = 'customer') {
   const to = role === 'vendor' ? '/vendor/kyc' : '/kyc';
   if (status === 'menunggu') return { to, title: 'KYC sedang ditinjau', action: 'Lihat status KYC', message: 'Dokumen sudah diterima. Tunggu sampai KYC terverifikasi untuk melanjutkan aktivitas transaksi.' };

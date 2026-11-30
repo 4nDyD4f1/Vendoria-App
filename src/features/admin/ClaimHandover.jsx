@@ -7,6 +7,7 @@ const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(1
 const photo = { width: '100%', height: 90, objectFit: 'cover', borderRadius: 8, display: 'block' };
 
 /** Bukti kondisi dari vendor, supaya admin tidak memutuskan klaim hanya berdasarkan teks. */
+// Memuat bukti serah terima satu pesanan.
 export default function ClaimHandover({ orderId }) {
   const [state, setState] = useState({ data: null, error: '' });
   useEffect(() => {
@@ -21,6 +22,7 @@ export default function ClaimHandover({ orderId }) {
   if (!state.data) return <Skeleton variant="detail" label="Memuat bukti serah terima…" />;
   const { evidence = [], items = [] } = state.data;
   const name = id => items.find(item => item.itemId === id)?.name || 'Alat';
+  // Foto dikelompokkan per tahap: serah terima dan pengembalian.
   return <section aria-label="Bukti serah terima">{phases.map(([type, title]) => {
     const entries = evidence.filter(entry => entry.type === type);
     return <div key={type} style={{ marginTop: 16 }}>

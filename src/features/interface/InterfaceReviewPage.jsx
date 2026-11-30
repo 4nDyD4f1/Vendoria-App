@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { screens } from './screens';
 import './interface.css';
 
+// Daftar semua layar desain untuk ditinjau satu per satu.
 export default function InterfaceReviewPage() {
   return <main className="vendoria-interface interface-review">
     <Link to="/">← Kembali ke Vendoria</Link>

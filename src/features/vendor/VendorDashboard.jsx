@@ -5,10 +5,12 @@ import { vendorAssets } from './vendorAssets';
 import { getVendorDashboard } from './vendorDashboardApi';
 import Skeleton from '../../components/Skeleton';
 
+// Format rupiah ringkas dan label verifikasi.
 const compactMoney = value => value >= 1000000 ? `Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(value / 1000000)} jt` : money(value);
 const verificationLabels = { terverifikasi: 'Terverifikasi', menunggu: 'Menunggu verifikasi', ditolak: 'Verifikasi ditolak', belum_diverifikasi: 'Belum diverifikasi' };
 const dash = (value, format = String) => value == null ? '—' : format(value);
 
+// Dashboard vendor dari satu endpoint ringkasan.
 export default function VendorDashboard({ ownerName }) {
   const [state, setState] = useState({ summary: null, error: '' });
   useEffect(() => {
@@ -21,18 +23,21 @@ export default function VendorDashboard({ ownerName }) {
   const balance = summary?.payout.amount ?? 0;
   const weekly = summary?.weekly ?? [];
   const peak = Math.max(1, ...weekly);
+  // Empat kartu angka utama.
   const metrics = [
     { label: 'Pesanan Baru', value: dash(summary?.newOrders), detail: 'Perlu dikonfirmasi', icon: vendorAssets.bell, to: '/vendor/pesanan' },
     { label: 'Sedang Disewa', value: dash(summary?.ongoing), detail: 'Masa sewa berjalan', icon: vendorAssets.calendar, to: '/vendor/pesanan' },
     { label: 'Dana Siap Dicairkan', value: dash(summary && balance, compactMoney), detail: 'Setelah biaya platform', icon: vendorAssets.balance, to: '/vendor/pencairan' },
     { label: 'Rating', value: summary?.rating == null ? '—' : `${summary.rating.toLocaleString('id-ID')} / 5,0`, detail: summary ? (summary.reviews ? `${summary.reviews} ulasan · ${summary.completed} pesanan selesai` : 'Belum ada ulasan') : '—', icon: vendorAssets.rating, to: '/vendor/profil-bisnis' },
   ];
+  // Daftar tindakan prioritas.
   const actions = [
     { title: `Serah terima ${summary?.toHandover ?? 0} pesanan terkonfirmasi`, detail: 'Siapkan perlengkapan lalu mulai masa sewa', to: '/vendor/serah-terima' },
     { title: `Periksa ${summary?.toInspect ?? 0} pengembalian`, detail: 'Cek kondisi barang lalu selesaikan pesanan', to: '/vendor/serah-terima' },
     { title: `Tanggapi ${summary?.openClaims ?? 0} klaim terbuka`, detail: 'Pantau klaim yang menunggu keputusan admin', to: '/vendor/klaim' },
     { title: `Ajukan pencairan ${compactMoney(balance)}`, detail: 'Saldo dari pesanan yang telah selesai', to: '/vendor/pencairan' },
   ];
+  // Susunan halaman.
   return <div className="vp-dashboard" data-figma-node="86:2">
     <div className="vp-welcome"><div><p className="vp-eyebrow">PORTAL VENDOR</p><h1>Selamat datang, {summary?.business || ownerName}</h1><p className="vp-welcome-description">Berikut ringkasan aktivitas yang perlu diperhatikan hari ini.</p></div><Link className="vp-verified" to="/vendor/kyc" aria-label="Lihat status verifikasi akun">{summary ? verificationLabels[summary.verification] || summary.verification : error ? '—' : <Skeleton variant="inline" label="Memuat…" />}</Link></div>
     {error && <p role="alert" className="v-field-error" style={{ marginBottom: 16 }}>{error}</p>}
