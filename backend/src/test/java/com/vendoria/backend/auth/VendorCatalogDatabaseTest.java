@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL and file storage; all fixture rows and newly uploaded files roll back. */
+// Test integrasi database untuk katalog vendor.
 @SpringBootTest
 @Transactional
 @DirtiesContext(classMode=DirtiesContext.ClassMode.AFTER_CLASS)
@@ -34,6 +35,7 @@ class VendorCatalogDatabaseTest {
   private MockMvc mvc;
   private long vendorUser,other,customer,admin;
   private String category,token;
+  // Menyiapkan data uji sebelum tiap test.
   @BeforeEach void setup() {
     jdbc=new JdbcTemplate(dataSource); token=UUID.randomUUID().toString(); category="Catalog Fixture "+token;
     mvc=MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r->{r.setRemoteAddr(token);return r;})).build();
@@ -59,6 +61,7 @@ class VendorCatalogDatabaseTest {
     return jdbc.queryForObject("select item_id from item where vendor_id=(select vendor_id from vendor where user_id=?) order by item_id desc limit 1",Long.class,user);
   }
   private int count(long user) { return jdbc.queryForObject("select count(*) from item where vendor_id=(select vendor_id from vendor where user_id=?)",Integer.class,user); }
+  // Butuh vendor aktif; membaca tidak membuat profil.
   @Test void requiresActiveVendorRoleAndNeverCreatesProfileOnRead() throws Exception {
     mvc.perform(get("/api/vendor/catalog")).andExpect(status().isUnauthorized());
     for(long id:new long[]{customer,admin}) mvc.perform(get("/api/vendor/catalog").session(session(id))).andExpect(status().isForbidden());
@@ -67,6 +70,7 @@ class VendorCatalogDatabaseTest {
     jdbc.update("update pengguna set status_akun='Nonaktif' where user_id=?",vendorUser);
     mvc.perform(get("/api/vendor/catalog").session(session(vendorUser))).andExpect(status().isForbidden());
   }
+  // Endpoint setup lama tidak bisa melewati syarat kesiapan atau menimpa profil.
   @Test void legacySetupCannotBypassReadinessOrReplaceCompleteProfile() throws Exception {
     mvc.perform(post("/api/vendor/catalog/setup").header("X-Catalog-Request","1").session(session(vendorUser)).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Usaha Baru\"}"))
         .andExpect(status().isForbidden());
@@ -76,6 +80,7 @@ class VendorCatalogDatabaseTest {
         .andExpect(status().isOk()).andExpect(jsonPath("$.vendor.name").value("Bisnis Fixture")).andExpect(jsonPath("$.vendor.active").value(true));
     assertEquals(1,jdbc.queryForObject("select count(*) from vendor where user_id=?",Integer.class,vendorUser));
   }
+  // Alat baru menyimpan semua kolom, foto, dan kepemilikan dari sesi.
   @Test void createPersistsAllFieldsPhotoAndSessionOwnership() throws Exception {
     long owner=profile(vendorUser); profile(other); long id=create(vendorUser);
     var row=jdbc.queryForMap("select * from item where item_id=?",id);
@@ -86,6 +91,7 @@ class VendorCatalogDatabaseTest {
     mvc.perform(get("/api/vendor/catalog/"+id+"/photo").session(session(vendorUser))).andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG)).andExpect(header().string("X-Content-Type-Options","nosniff"));
     mvc.perform(get("/api/vendor/catalog").session(session(other))).andExpect(jsonPath("$.items").isEmpty());
   }
+  // Vendor lain tidak bisa membaca, mengubah, menghapus, atau mengambil foto.
   @Test void anotherVendorCannotReadChangeDeleteOrFetchPhoto() throws Exception {
     profile(vendorUser); profile(other); long id=create(vendorUser);
     mvc.perform(get("/api/vendor/catalog/"+id).session(session(other))).andExpect(status().isNotFound());
@@ -94,6 +100,7 @@ class VendorCatalogDatabaseTest {
     mvc.perform(delete("/api/vendor/catalog/"+id).header("X-Catalog-Request","1").session(session(other))).andExpect(status().isNotFound());
     assertEquals(1,count(vendorUser));
   }
+  // Update mempertahankan, mengganti, atau menghapus foto.
   @Test void updatePreservesReplacesAndRemovesPhotoAndUsesDatabaseStatuses() throws Exception {
     profile(vendorUser); long id=create(vendorUser);
     String first=jdbc.queryForObject("select tautan_foto from foto_item where item_id=?",String.class,id);
@@ -109,6 +116,7 @@ class VendorCatalogDatabaseTest {
     for(var synchronization:TransactionSynchronizationManager.getSynchronizations()) synchronization.afterCommit();
     assertTrue(blobs.blobs.isEmpty());
   }
+  // Input tidak valid, foto samaran, atau tanpa header tidak menulis.
   @Test void invalidFieldsUnknownCategoriesDisguisedPhotosAndMissingHeaderCannotWrite() throws Exception {
     profile(vendorUser);
     for(String invalid:new String[]{data().replace("\"stock\":4","\"stock\":-1"),data().replace("125000.25","-1"),data().replace("25000.50","9999999999999"),data().replace("aktif","perawatan"),data().replace(category,"Unknown"),data().replace("Alat Fixture"," ")})
@@ -119,6 +127,7 @@ class VendorCatalogDatabaseTest {
     mvc.perform(post("/api/vendor/catalog/setup").header("X-Catalog-Request","1").header("Origin","https://untrusted.example").session(session(vendorUser)).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Injected\"}")).andExpect(status().isForbidden());
     assertEquals(0,count(vendorUser));
   }
+  // Hapus campuran kepemilikan dibatalkan seluruhnya; hapus sah ikut menghapus foto.
   @Test void deletingMixedOwnershipIsAtomicAndValidDeleteCascadesPhotos() throws Exception {
     profile(vendorUser); profile(other); long own=create(vendorUser),foreign=create(other);
     mvc.perform(post("/api/vendor/catalog/delete").header("X-Catalog-Request","1").session(session(vendorUser)).contentType(MediaType.APPLICATION_JSON).content("{\"ids\":["+own+","+foreign+"]}"))
@@ -127,6 +136,7 @@ class VendorCatalogDatabaseTest {
     mvc.perform(delete("/api/vendor/catalog/"+own).header("X-Catalog-Request","1").session(session(vendorUser))).andExpect(status().isNoContent());
     assertEquals(0,count(vendorUser)); assertEquals(0,jdbc.queryForObject("select count(*) from foto_item where item_id=?",Integer.class,own));
   }
+  // Alat yang pernah dipesan tak bisa dihapus, hanya diarsipkan.
   @Test void orderedItemsCannotBeDeletedButCanBeArchived() throws Exception {
     long vendor=profile(vendorUser); long id=create(vendorUser);
     long order=jdbc.queryForObject("insert into pemesanan(user_id,vendor_id,kode_pemesanan,tanggal_mulai_sewa,tanggal_selesai_sewa) values (?,?,?,current_date,current_date+1) returning order_id",Long.class,customer,vendor,token);

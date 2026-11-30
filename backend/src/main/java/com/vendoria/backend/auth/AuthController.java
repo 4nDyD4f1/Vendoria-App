@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
+// Endpoint autentikasi: daftar, login, cek sesi, logout.
 @RestController
 @RequestMapping("/api/auth")
 class AuthController {
@@ -36,6 +37,7 @@ class AuthController {
 		this.security = security;
 	}
 
+	// POST /api/auth/register -> membuat akun baru (201). Dibatasi per IP.
 	@PostMapping("/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	UserResponse register(@Valid @RequestBody RegisterRequest req, HttpServletRequest http) {
@@ -43,16 +45,21 @@ class AuthController {
 		return service.register(req);
 	}
 
+	// POST /api/auth/login -> cek kredensial. Tipe balikan Object karena bergantung pada startLogin:
 	@PostMapping("/login")
+	// akun dengan keamanan tambahan (2FA) bisa mendapat respons tantangan, bukan langsung data user.
 	Object login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
 		throttle.checkIp(http.getRemoteAddr());
 		UserResponse user = service.login(req);
 		return security.startLogin(user.userId(), http);
 	}
 
+	// GET /api/auth/me -> data user yang sedang login.
 	@GetMapping("/me")
 	ResponseEntity<UserResponse> me(HttpServletRequest http) {
+		// getSession(false): jangan membuat sesi baru hanya untuk mengecek.
 		HttpSession session = http.getSession(false);
+		// Tolak bila tidak ada sesi atau sesi belum memuat user_id.
 		if (session == null || !(session.getAttribute(SESSION_USER_ID) instanceof Long id)) {
 			throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
 		}
@@ -65,7 +72,9 @@ class AuthController {
 	}
 
 	// A public notice identifier; never expose the authenticated HTTP session ID.
+	// Membuat sekali (lalu memakai ulang) penanda acak per sesi login, dipakai frontend untuk mengenali "login baru".
 	static String loginEvent(HttpSession session) {
+		// synchronized: dua request paralel pada sesi yang sama tidak boleh membuat dua penanda berbeda.
 		synchronized (session) {
 			if (!(session.getAttribute("login_event") instanceof String)) {
 				session.setAttribute("login_event", java.util.UUID.randomUUID().toString());
@@ -74,6 +83,7 @@ class AuthController {
 		}
 	}
 
+	// POST /api/auth/logout -> hancurkan sesi (204). Aman dipanggil walau belum login.
 	@PostMapping("/logout")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void logout(HttpServletRequest http) {

@@ -1,3 +1,4 @@
+# Berkas yang tidak ikut di-commit: hasil build Maven dan pengaturan IDE.
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar

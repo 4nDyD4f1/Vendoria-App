@@ -2,6 +2,7 @@
 -- Notifikasi sendiri tidak disimpan: dihitung dari antrean KYC, klaim, dan pencairan yang masih menunggu.
 -- kunci = 'kyc:<id>' | 'klaim:<id>' | 'pencairan:<id>'.
 BEGIN;
+-- Primary key gabungan membuat tiap pengguna hanya punya satu status per notifikasi.
 CREATE TABLE IF NOT EXISTS public.notifikasi_admin (
   user_id      bigint NOT NULL REFERENCES public.pengguna(user_id) ON DELETE CASCADE,
   kunci        varchar(40) NOT NULL,

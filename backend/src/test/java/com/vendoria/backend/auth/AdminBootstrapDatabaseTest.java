@@ -12,17 +12,20 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Semua perubahan di-rollback, termasuk "tak ada admin" yang disimulasikan di bawah. */
+// Test pembuatan administrator pertama.
 @SpringBootTest
 @Transactional
 class AdminBootstrapDatabaseTest {
 	@Autowired JdbcTemplate jdbc;
 	private final String email = "bootstrap-" + UUID.randomUUID() + "@example.test";
 
+	// Kosongkan admin dulu (di-rollback setelah test).
 	@BeforeEach void noAdmins() { jdbc.update("update pengguna set role='customer' where role='admin'"); }
 
 	private int count() { return jdbc.queryForObject("select count(*) from pengguna where lower(email)=lower(?)", Integer.class, email); }
 	private String role() { return jdbc.queryForObject("select role from pengguna where lower(email)=lower(?)", String.class, email); }
 
+	// Admin pertama dibuat sekali saja dan sandinya berfungsi.
 	@Test void createsFirstAdminOnceAndPasswordWorks() {
 		var bootstrap = new AdminBootstrap(jdbc, " " + email + " ", "Kunci-Rahasia-1");
 		assertTrue(bootstrap.create());
@@ -32,6 +35,7 @@ class AdminBootstrapDatabaseTest {
 		assertEquals(1, count());
 	}
 
+	// Akun yang sudah ada dinaikkan menjadi admin tanpa mengubah sandinya.
 	@Test void promotesExistingAccountWithoutChangingItsPassword() {
 		jdbc.update("insert into pengguna(nama,email,password_hash,role) values ('Sudah Daftar',?,'hash-lama','customer')", email);
 		assertTrue(new AdminBootstrap(jdbc, email.toUpperCase(), "Kunci-Rahasia-1").create());
@@ -40,6 +44,7 @@ class AdminBootstrapDatabaseTest {
 		assertEquals(1, count());
 	}
 
+	// Tidak berbuat apa pun bila admin sudah ada atau konfigurasi kosong/tidak valid.
 	@Test void doesNothingWhenAnAdminAlreadyExistsOrConfigIsBlankOrInvalid() {
 		assertFalse(new AdminBootstrap(jdbc, "", "").create());
 		assertFalse(new AdminBootstrap(jdbc, email, "pendek").create());

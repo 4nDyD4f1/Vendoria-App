@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.ProfileDtos.ProfileRequest;
 
 // Tidak menulis data maupun mengubah skema db_vendoria.
+// Unit test ProfileService.
 class ProfileServiceTest {
 
 	private final PenggunaRepository repo = mock(PenggunaRepository.class);
@@ -37,6 +38,7 @@ class ProfileServiceTest {
 		return new ProfileRequest("  Budi Baru  ", " BARU@example.com ", "+62 (812)-3456 7890");
 	}
 
+	// Input dinormalkan dan nilai dibaca ulang dari database.
 	@Test
 	void updateNormalizesInputAndReturnsFreshDatabaseValues() {
 		Pengguna original = user(7L, "lama@example.com", null, "Aktif");
@@ -54,6 +56,7 @@ class ProfileServiceTest {
 		verify(repo).updateProfile(7L, "Budi Baru", "baru@example.com", "+6281234567890");
 	}
 
+	// Sesi hilang, akun terhapus, atau nonaktif ditolak tanpa menulis.
 	@Test
 	void rejectsMissingDeletedAndDisabledSessionsWithoutWriting() {
 		assertEquals(HttpStatus.UNAUTHORIZED, assertThrows(ResponseStatusException.class,
@@ -67,6 +70,7 @@ class ProfileServiceTest {
 		verify(repo, never()).updateProfile(anyLong(), any(), any(), any());
 	}
 
+	// Email ganda ditolak, termasuk balapan pada indeks unik.
 	@Test
 	void rejectsDuplicateEmailIncludingConcurrentUniqueIndexViolation() {
 		Pengguna original = user(7L, "lama@example.com", null, "Aktif");
@@ -83,6 +87,7 @@ class ProfileServiceTest {
 				() -> service.update(7L, request())).getStatusCode());
 	}
 
+	// Email Google tidak bisa diubah, kolom lain bisa.
 	@Test
 	void googleEmailCannotChangeButOtherProfileFieldsCan() {
 		Pengguna google = user(7L, "google@example.com", "google-sub", "Aktif");
@@ -97,6 +102,7 @@ class ProfileServiceTest {
 		verify(repo).updateProfile(7L, "Nama Baru", "google@example.com", "081234567890");
 	}
 
+	// Perubahan bersamaan tidak menghasilkan sukses palsu.
 	@Test
 	void concurrentAccountChangeCannotProduceFalseSuccess() {
 		Pengguna original = user(7L, "lama@example.com", null, "Aktif");

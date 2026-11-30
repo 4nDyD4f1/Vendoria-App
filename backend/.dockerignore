@@ -1,3 +1,4 @@
+# Berkas yang tidak dikirim ke Docker saat membangun image.
 target
 HELP.md
 .mvn/wrapper/*.jar

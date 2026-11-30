@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/vendor/orders; all fixture rows roll back. */
+// Test integrasi database untuk pesanan vendor.
 @SpringBootTest
 @Transactional
 class VendorOrdersDatabaseTest {
@@ -31,6 +32,7 @@ class VendorOrdersDatabaseTest {
 	private long categoryId;
 	private String token;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -88,6 +90,7 @@ class VendorOrdersDatabaseTest {
 		return orderId;
 	}
 
+	// Butuh vendor aktif; membaca tidak membuat profil.
 	@Test
 	void requiresActiveVendorRoleAndNeverCreatesProfileOnRead() throws Exception {
 		mvc.perform(get("/api/vendor/orders")).andExpect(status().isUnauthorized());
@@ -102,6 +105,7 @@ class VendorOrdersDatabaseTest {
 		mvc.perform(get("/api/vendor/orders").session(session(vendorUser))).andExpect(status().isForbidden());
 	}
 
+	// Daftar, filter, pencarian, dan hitungan terisolasi per vendor.
 	@Test
 	void listsFiltersSearchesCountsAndIsolatesByVendor() throws Exception {
 		long v1 = vendorProfile(vendorUser, "Vendor Satu");
@@ -143,6 +147,7 @@ class VendorOrdersDatabaseTest {
 				.andExpect(status().isNotFound());
 	}
 
+	// Detail memuat alat, pembayaran, klaim, dan riwayat.
 	@Test
 	void detailIncludesItemsPaymentsClaimsAndHistory() throws Exception {
 		long v1 = vendorProfile(vendorUser, "Vendor Detail");
@@ -163,6 +168,7 @@ class VendorOrdersDatabaseTest {
 				.andExpect(jsonPath("$.payments[0].status").value("terverifikasi"));
 	}
 
+	// Siklus status tercatat di riwayat dan menghormati klaim terbuka.
 	@Test
 	void processTransitionsLifecycleRecordsHistoryAndRespectsOpenClaims() throws Exception {
 		long v1 = vendorProfile(vendorUser, "Vendor Proses");
@@ -221,6 +227,7 @@ class VendorOrdersDatabaseTest {
 				"select count(*) from riwayat_status_pesanan where order_id=?", Integer.class, o1));
 	}
 
+	// Batal hanya sebelum sewa berjalan, beserta penjagaan permintaan tulis.
 	@Test
 	void cancelAllowedBeforeBerjalanAndRejectedAfterAndGuardsMutations() throws Exception {
 		long v1 = vendorProfile(vendorUser, "Vendor Batal");

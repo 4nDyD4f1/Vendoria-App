@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** API + PostgreSQL asli; email di-mock. Semua baris uji di-rollback dan tidak memakai sequence. */
+// Test integrasi database untuk keamanan akun dan 2FA.
 @SpringBootTest
 @Transactional
 class AccountSecurityDatabaseTest {
@@ -38,6 +39,7 @@ class AccountSecurityDatabaseTest {
 	private String hash;
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -63,6 +65,7 @@ class AccountSecurityDatabaseTest {
 	}
 	private boolean enabled() { return jdbc.queryForObject("select two_factor_email from pengguna where user_id=?", Boolean.class, id); }
 
+	// Setelah 2FA aktif, login wajib OTP sebelum bisa mengakses apa pun.
 	@Test
 	void enableThenLoginRequiresOtpBeforeAnyAccountAccess() throws Exception {
 		var authenticated = session();
@@ -101,6 +104,7 @@ class AccountSecurityDatabaseTest {
 				.andExpect(status().isUnauthorized());
 	}
 
+	// Ganti sandi memeriksa sandi lama dan tidak mengubah pengaturan 2FA.
 	@Test
 	void passwordChangeValidatesCurrentPasswordAndKeepsTwoFactorSetting() throws Exception {
 		jdbc.update("update pengguna set two_factor_email=true where user_id=?", id);
@@ -117,6 +121,7 @@ class AccountSecurityDatabaseTest {
 		assertTrue(enabled());
 	}
 
+	// Akun Google baru bisa membuat sandi setelah OTP email.
 	@Test
 	void googlePasswordIsOnlyCreatedAfterEmailOtp() throws Exception {
 		jdbc.update("update pengguna set password_dibuat=false,google_sub=? where user_id=?", UUID.randomUUID().toString(), id);
@@ -132,6 +137,7 @@ class AccountSecurityDatabaseTest {
 		assertTrue(encoder.matches("NewPassword123", jdbc.queryForObject("select password_hash from pengguna where user_id=?", String.class, id)));
 	}
 
+	// Mematikan 2FA butuh OTP; selama aktif, email dilindungi saat ditulis ke database.
 	@Test
 	void disablingNeedsOtpAndActiveTwoFactorProtectsEmailAtDatabaseWrite() throws Exception {
 		jdbc.update("update pengguna set two_factor_email=true where user_id=?", id);
@@ -145,6 +151,7 @@ class AccountSecurityDatabaseTest {
 		assertFalse(enabled());
 	}
 
+	// Input tidak valid dan akses tanpa login ditolak.
 	@Test
 	void invalidInputAndUnauthenticatedSettingsAreRejected() throws Exception {
 		mvc.perform(put("/api/account/security/password").session(session()).contentType(MediaType.APPLICATION_JSON)
@@ -156,6 +163,7 @@ class AccountSecurityDatabaseTest {
 				.andExpect(status().isUnauthorized());
 	}
 
+    // Penanda login tetap sama selama sesi dan berganti tiap login berhasil.
     @Test void loginNoticeIdentifierIsStableAcrossMeAndRotatesOnEverySuccessfulLogin() throws Exception {
         String body = "{\"email\":\"" + email + "\",\"password\":\"TestPassword123\"}";
         String previous = null;

@@ -12,8 +12,11 @@ import com.vendoria.backend.auth.VendorSearchDtos.*;
 
 @Service
 class VendorSearchService {
+    // Jenis data yang bisa dicari.
     private static final Set<String> KINDS = Set.of("all", "catalog", "orders", "handovers", "claims", "payouts");
     // Every source is scoped before it enters the union. No client-supplied vendor identity.
+    // CTE pencarian: own = vendor milik user, orders = pesanannya, records = gabungan katalog, pesanan,
+    // serah terima, klaim, dan pencairan dalam bentuk kolom seragam; matches = hasil setelah filter jenis dan kata kunci.
     private static final String SEARCH = """
         with own as (select vendor_id from vendor where user_id=?), orders as (
           select p.*,c.nama as customer,
@@ -56,18 +59,23 @@ class VendorSearchService {
     private final JdbcTemplate jdbc;
     VendorSearchService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    // REPEATABLE_READ: hitungan total dan isi halaman konsisten.
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     Listing list(Long actorId, String query, String kind, int page, int size) {
         VendorAccess.verification(jdbc, actorId);
+        // Validasi kata kunci dan parameter halaman.
         if (query == null || query.length() > 120 || query.chars().anyMatch(Character::isISOControl))
             throw bad("Kata kunci maksimal 120 karakter dan tidak boleh memuat karakter kontrol");
         if (!KINDS.contains(kind) || page < 1 || page > 1_000_000 || size < 1 || size > 100)
             throw bad("Filter atau pembagian halaman tidak valid");
         var vendors = jdbc.query("select vendor_id,nama_vendor from vendor where user_id=?",
             (rs,n) -> new Vendor(rs.getString(1), rs.getString(2)), actorId);
+        // Vendor tanpa profil tidak punya data.
         if (vendors.isEmpty()) return new Listing(null, List.of(), 0, 1, size);
+        // Escape wildcard LIKE agar kata kunci dicari apa adanya.
         String pattern = "%" + query.trim().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         long total = jdbc.queryForObject(SEARCH + "select count(*) from matches", Long.class, actorId, kind, kind, pattern);
+        // Halaman di luar rentang dibawa ke halaman terakhir.
         int actualPage = (int)Math.min(page, Math.max(1, (total + size - 1) / size));
         var items = jdbc.query(SEARCH + "select * from matches order by occurred desc nulls last,kind,id desc limit ? offset ?",
             (rs,n) -> new Item(rs.getString("id"), rs.getString("kind"), rs.getString("label"),

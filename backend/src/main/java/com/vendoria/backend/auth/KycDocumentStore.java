@@ -42,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 class KycDocumentStore {
+	// Batas unggahan, batas berkas tersimpan, awalan locator, dan tiga bagian tiap pengajuan.
 	private static final int MAX_FILE = 5 * 1024 * 1024;
 	private static final int MAX_STORED = 32 * 1024 * 1024;
 	private static final String PREFIX = "private://kyc/";
@@ -51,32 +52,38 @@ class KycDocumentStore {
 	private final SecureRandom random = new SecureRandom();
 	private final JsonMapper json = JsonMapper.builder().build();
 
+	// Saat start: siapkan folder dan kunci enkripsi.
 	KycDocumentStore(BlobStore blobs, @Value("${app.kyc.storage-root}") String storageRoot) {
 		this.blobs = blobs;
 		Path root = Path.of(storageRoot).toAbsolutePath().normalize();
 		try {
 			boolean existed = Files.exists(root);
 			Files.createDirectories(root);
+			// Folder baru dibatasi hanya untuk pemiliknya.
 			if (!existed) restrict(root);
 			Path keyPath = root.resolve(".encryption-key");
+			// Buat kunci AES 256-bit sekali saja. Kehilangan berkas kunci ini = semua dokumen tak bisa dibuka.
 			if (!Files.exists(keyPath)) {
 				byte[] generated = new byte[32];
 				random.nextBytes(generated);
 				try { Files.write(keyPath, generated, StandardOpenOption.CREATE_NEW); restrict(keyPath); }
 				catch (java.nio.file.FileAlreadyExistsException ignored) { /* proses lain sudah membuat kunci */ }
 			}
+			// Muat kunci dan pastikan panjangnya benar.
 			byte[] bytes = Files.readAllBytes(keyPath);
 			if (bytes.length != 32) throw new IOException("Invalid key length");
 			key = new SecretKeySpec(bytes, "AES");
 		} catch (IOException e) { throw new IllegalStateException("Penyimpanan KYC privat tidak tersedia", e); }
 	}
 
+	// Simpan identitas + KTP + swafoto sebagai tiga berkas terenkripsi.
 	String save(KycDtos.Identity identity, MultipartFile ktp, MultipartFile selfie) {
 		// Validasi kedua gambar terlebih dahulu; nama, MIME, dan ekstensi dari klien tidak dipercaya.
 		byte[] first = normalizeImage(ktp);
 		byte[] second = normalizeImage(selfie);
 		String id = UUID.randomUUID().toString();
 		String locator = PREFIX + id;
+		// Bila salah satu gagal, bagian yang sudah tersimpan dihapus.
 		try {
 			write(locator, "identity", json.writeValueAsBytes(new KycDtos.StoredIdentity(identity, java.time.Instant.now().toString())));
 			write(locator, "ktp", first);
@@ -88,11 +95,13 @@ class KycDocumentStore {
 		}
 	}
 
+	// Baca dan dekripsi data identitas.
 	KycDtos.Identity identity(String locator) {
 		try { return json.readValue(read(locator, "identity"), KycDtos.StoredIdentity.class).identity(); }
 		catch (IOException | GeneralSecurityException | IllegalArgumentException e) { throw unavailable(); }
 	}
 
+	// Tersedia hanya bila ketiga berkas ada.
 	boolean available(String locator) {
 		if (!managed(locator)) return false;
 		try {
@@ -101,12 +110,14 @@ class KycDocumentStore {
 		} catch (IOException e) { return false; }
 	}
 
+	// Hanya "ktp" dan "selfie" yang boleh diambil sebagai gambar.
 	byte[] document(String locator, String kind) {
 		if (!Set.of("ktp", "selfie").contains(kind)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Dokumen tidak ditemukan");
 		try { return read(locator, kind); }
 		catch (IOException | GeneralSecurityException | IllegalArgumentException e) { throw unavailable(); }
 	}
 
+	// Hapus ketiga berkas pengajuan.
 	void remove(String locator) {
 		if (!managed(locator)) return;
 		try {
@@ -114,6 +125,7 @@ class KycDocumentStore {
 		} catch (IOException e) { throw new IllegalStateException("Pembersihan pengajuan KYC gagal", e); }
 	}
 
+	// Validasi gambar dan encode ulang sebagai PNG.
 	private byte[] normalizeImage(MultipartFile file) {
 		if (file == null || file.isEmpty() || file.getSize() > MAX_FILE)
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unggah foto KTP dan swafoto, masing-masing maksimal 5 MB");
@@ -135,19 +147,25 @@ class KycDocumentStore {
 		} catch (IOException e) { throw invalidImage(); }
 	}
 
+	// Enkripsi lalu unggah.
 	private void write(String locator, String name, byte[] plaintext) throws IOException, GeneralSecurityException {
+		// IV acak 12 byte, baru untuk setiap berkas (syarat keamanan GCM).
 		byte[] iv = new byte[12];
 		random.nextBytes(iv);
 		Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
 		cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, iv));
+		// AAD mengikat ciphertext ke locator dan nama berkas, sehingga berkas tidak bisa ditukar.
 		cipher.updateAAD((locator + ":" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8));
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		// Format berkas: IV lalu ciphertext + tag.
 		output.write(iv); output.write(cipher.doFinal(plaintext));
 		blobs.put(BlobStore.Kind.KYC, id(locator) + "/" + name + ".enc", output.toByteArray());
 	}
 
+	// Unduh lalu dekripsi; gagal bila berkas diubah (tag GCM tidak cocok).
 	private byte[] read(String locator, String name) throws IOException, GeneralSecurityException {
 		byte[] bytes = blobs.get(BlobStore.Kind.KYC, id(locator) + "/" + name + ".enc");
+		// Minimal 28 byte = IV 12 + tag 16.
 		if (bytes.length < 28 || bytes.length > MAX_STORED) throw new IOException("Invalid document length");
 		Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
 		cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, Arrays.copyOfRange(bytes, 0, 12)));
@@ -155,15 +173,18 @@ class KycDocumentStore {
 		return cipher.doFinal(bytes, 12, bytes.length - 12);
 	}
 
+	// Locator sah hanya awalan private://kyc/ + UUID baku.
 	private boolean managed(String locator) {
 		if (locator == null || !locator.startsWith(PREFIX)) return false;
 		try { return UUID.fromString(locator.substring(PREFIX.length())).toString().equals(locator.substring(PREFIX.length())); }
 		catch (IllegalArgumentException e) { return false; }
 	}
+	// Ambil UUID dari locator yang sudah divalidasi.
 	private String id(String locator) {
 		if (!managed(locator)) throw new IllegalArgumentException("Invalid KYC locator");
 		return locator.substring(PREFIX.length());
 	}
+	// Batasi izin berkas: izin POSIX di Linux/macOS, ACL di Windows.
 	private static void restrict(Path path) throws IOException {
 		if (Files.getFileAttributeView(path, java.nio.file.attribute.PosixFileAttributeView.class) != null) {
 			Files.setPosixFilePermissions(path, Files.isDirectory(path)
@@ -179,6 +200,7 @@ class KycDocumentStore {
 			}
 		}
 	}
+	// Pembantu pembuatan error.
 	private static ResponseStatusException invalidImage() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Gunakan gambar JPG atau PNG yang valid (maksimal 12 megapiksel)"); }
 	private static ResponseStatusException unavailable() { return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Dokumen KYC tidak tersedia. Hubungi administrator"); }
 }

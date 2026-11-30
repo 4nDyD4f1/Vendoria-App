@@ -29,6 +29,7 @@ class AdminClaimDatabaseTest {
 	private long vendorUser, customer, admin, claim;
 	private String token;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -65,6 +66,7 @@ class AdminClaimDatabaseTest {
 				.session(session(admin)).contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
+	// Daftar khusus admin; klaim baru tampil sebagai "ditinjau".
 	@Test
 	void listIsAdminOnlyAndIncomingClaimShowsAsDitinjau() throws Exception {
 		mvc.perform(get("/api/admin/claims")).andExpect(status().isUnauthorized());
@@ -81,6 +83,7 @@ class AdminClaimDatabaseTest {
 		assertEquals("diajukan", jdbc.queryForObject("select status from klaim where klaim_id=?", String.class, claim)); // tampilan saja, data tak diubah
 	}
 
+	// Keputusan butuh header, hak admin, dan alasan bila menolak.
 	@Test
 	void decisionNeedsHeaderAdminAndReasonForRejection() throws Exception {
 		mvc.perform(post("/api/admin/claims/" + claim + "/decision").session(session(admin))
@@ -91,6 +94,7 @@ class AdminClaimDatabaseTest {
 		decide("{\"status\":\"selesai\"}").andExpect(status().isBadRequest());
 	}
 
+	// Klaim hanya bisa diputuskan sekali.
 	@Test
 	void decisionIsRecordedOnceOnly() throws Exception {
 		decide("{\"status\":\"ditolak\",\"note\":\"Bukti tidak cukup\"}")
@@ -104,6 +108,7 @@ class AdminClaimDatabaseTest {
 				.contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"disetujui\"}")).andExpect(status().isNotFound());
 	}
 
+	// Persetujuan menghanguskan deposit yang ditahan tanpa refund ke customer.
 	@Test
 	void approvalForfeitsHeldDepositWithoutRefundingTheCustomer() throws Exception {
 		jdbc.update("insert into pembayaran(order_id,jenis,metode,jumlah,status,referensi_eksternal) select order_id,'deposit','payment_gateway',250000,'terverifikasi',? from klaim where klaim_id=?",
@@ -114,6 +119,7 @@ class AdminClaimDatabaseTest {
 		decide("{\"status\":\"disetujui\"}").andExpect(status().isConflict());
 	}
 
+	// Penolakan tidak mencatat ganti rugi.
 	@Test
 	void rejectionRecordsNoCompensation() throws Exception {
 		decide("{\"status\":\"ditolak\",\"note\":\"Bukti kurang\",\"amount\":500}").andExpect(status().isOk()).andExpect(jsonPath("$.compensation").isEmpty());

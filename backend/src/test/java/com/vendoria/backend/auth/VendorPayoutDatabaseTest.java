@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/vendor/payout-account and /api/vendor/payouts; all fixture rows roll back. */
+// Test integrasi database untuk pencairan dana.
 @SpringBootTest
 @Transactional
 class VendorPayoutDatabaseTest {
@@ -30,6 +31,7 @@ class VendorPayoutDatabaseTest {
 	private long vendorUser, otherVendorUser, noBusinessUser, customer, vendorId;
 	private String token;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -78,6 +80,7 @@ class VendorPayoutDatabaseTest {
 
 	private static final String ACCOUNT = "{\"bank\":\"BCA\",\"number\":\"8830 1234-7992\",\"owner\":\"budi  pemilik\"}";
 
+	// Rekening butuh bisnis dan nama cocok; nomor lengkap tak pernah dikirim balik.
 	@Test
 	void accountNeedsBusinessMatchingNameAndNeverEchoesFullNumber() throws Exception {
 		mvc.perform(get("/api/vendor/payout-account")).andExpect(status().isUnauthorized());
@@ -98,6 +101,7 @@ class VendorPayoutDatabaseTest {
 		assertEquals(1, jdbc.queryForObject("select count(*) from rekening_vendor where vendor_id=?", Integer.class, vendorId));
 	}
 
+	// Pengajuan butuh rekening, lalu satu pencairan per pesanan layak, sekali saja.
 	@Test
 	void requestNeedsAccountThenCreatesOnePayoutPerEligibleOrderOnce() throws Exception {
 		long done = order("selesai", 1000000, "A");

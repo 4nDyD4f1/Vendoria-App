@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.AuthDtos.UserResponse;
 import com.vendoria.backend.auth.ProfileDtos.ProfileRequest;
 
+// Test lapisan web profil dengan service tiruan.
 class ProfileControllerTest {
 
 	private final ProfileService service = mock(ProfileService.class);
@@ -34,6 +35,7 @@ class ProfileControllerTest {
 		return session;
 	}
 
+	// Identitas diambil dari sesi walau body menyebut user lain.
 	@Test
 	void getAndUpdateUseSessionIdentityEvenIfBodySuppliesAnotherUser() throws Exception {
 		var response = new UserResponse(7L, "Budi", "budi@example.com", "081234567890", "customer",
@@ -52,6 +54,7 @@ class ProfileControllerTest {
 		verify(service).update(7L, new ProfileRequest("Budi", "budi@example.com", "081234567890"));
 	}
 
+	// Input tidak valid ditolak sebelum memanggil service.
 	@Test
 	void rejectsInvalidAndOversizedInputBeforeCallingService() throws Exception {
 		for (String body : new String[] {
@@ -64,6 +67,7 @@ class ProfileControllerTest {
 		verifyNoInteractions(service);
 	}
 
+	// Tanpa sesi: 401 dan tidak membuat sesi baru.
 	@Test
 	void missingSessionReturnsUnauthorizedAndDoesNotCreateSession() throws Exception {
 		when(service.get(null)).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login"));

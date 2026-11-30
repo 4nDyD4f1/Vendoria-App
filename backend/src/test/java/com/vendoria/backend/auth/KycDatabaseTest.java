@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** API + PostgreSQL + penyimpanan privat asli; semua baris di-rollback, file dibersihkan saat rollback. */
+// Test integrasi database untuk alur KYC.
 @SpringBootTest
 @Transactional
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -40,6 +41,7 @@ class KycDatabaseTest {
 			{"nama":"KYC Fixture","nik":"0000000000000000","tempat_lahir":"Kota Uji","tanggal_lahir":"2000-01-01","alamat":"Alamat Uji","consent":true}
 			""";
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -66,6 +68,7 @@ class KycDatabaseTest {
 				.andExpect(status().is(expected));
 	}
 
+	// Pengajuan dan persetujuan tersimpan beserta pemeriksa dan status akun.
 	@Test
 	void fullSubmissionAndApprovalPersistWithReviewerAndAccountStatus() throws Exception {
 		long id = submit();
@@ -85,6 +88,7 @@ class KycDatabaseTest {
 				.andExpect(jsonPath("$.status_verifikasi").value("terverifikasi"));
 	}
 
+	// Penolakan butuh alasan; bisa mengajukan lagi tanpa menimpa riwayat.
 	@Test
 	void rejectionRequiresReasonAndAllowsFreshSubmissionWithoutOverwritingHistory() throws Exception {
 		long first = submit();
@@ -98,6 +102,7 @@ class KycDatabaseTest {
 		assertEquals(2, jdbc.queryForObject("select count(*) from kyc_verifikasi where user_id=?", Integer.class, customer));
 	}
 
+	// Dokumen privat hanya untuk pemilik atau admin aktif.
 	@Test
 	void onlyOwnerOrActiveAdminCanReadPrivateDocumentsOrDecide() throws Exception {
 		long id = submit();
@@ -114,6 +119,7 @@ class KycDatabaseTest {
 		mvc.perform(get("/api/kyc/" + id).session(session(admin))).andExpect(status().isForbidden());
 	}
 
+	// Menolak pengajuan ganda, identitas salah, tanpa persetujuan, dan berkas samaran.
 	@Test
 	void duplicatePendingInvalidIdentityMissingConsentAndDisguisedUploadAreRejected() throws Exception {
 		mvc.perform(multipart("/api/kyc").header("X-KYC-Request", "1").file(json(data.replace("0000000000000000", "short"))).file(KycDocumentStoreTest.image("ktp")).file(KycDocumentStoreTest.image("selfie")).session(session(customer)))
@@ -129,6 +135,7 @@ class KycDatabaseTest {
 		assertEquals(1, jdbc.queryForObject("select count(*) from kyc_verifikasi where user_id=?", Integer.class, customer));
 	}
 
+	// Form lintas-origin tanpa header tidak bisa mengajukan.
 	@Test
 	void crossOriginSimpleFormsCannotSubmitWithoutRequestHeader() throws Exception {
 		mvc.perform(multipart("/api/kyc").file(json(data)).file(KycDocumentStoreTest.image("ktp")).file(KycDocumentStoreTest.image("selfie")).session(session(customer)))
@@ -136,6 +143,7 @@ class KycDatabaseTest {
 		assertEquals(0, jdbc.queryForObject("select count(*) from kyc_verifikasi where user_id=?", Integer.class, customer));
 	}
 
+	// Lokasi dokumen eksternal lama tidak diambil atau disetujui.
 	@Test
 	void legacyExternalDocumentLocationsAreNotFetchedOrApproved() throws Exception {
 		long id = jdbc.queryForObject("insert into kyc_verifikasi(user_id,jenis_dokumen,dokumen_url) values (?,'KTP','http://127.0.0.1:9/private') returning kyc_id", Long.class, customer);
@@ -144,6 +152,7 @@ class KycDatabaseTest {
 		decide(id, "terverifikasi", "", 409);
 	}
 
+	// Rollback tidak meninggalkan berkas dokumen.
 	@AfterTransaction
 	void rollbackLeavesNoDocumentBundles() throws Exception {
 		assertTrue(blobs.blobs.isEmpty());

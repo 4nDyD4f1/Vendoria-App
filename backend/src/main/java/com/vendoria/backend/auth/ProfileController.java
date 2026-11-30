@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/account/profile")
+// Endpoint profil akun sendiri.
 class ProfileController {
 
 	private final ProfileService service;
@@ -23,16 +24,19 @@ class ProfileController {
 		this.service = service;
 	}
 
+	// GET profil.
 	@GetMapping
 	UserResponse get(HttpServletRequest http) {
 		return service.get(userId(http));
 	}
 
+	// PUT perbarui nama, email, nomor WhatsApp.
 	@PutMapping
 	UserResponse update(@Valid @RequestBody ProfileRequest req, HttpServletRequest http) {
 		return service.update(userId(http), req);
 	}
 
+	// user_id diambil dari sesi, tidak pernah dari input klien.
 	private Long userId(HttpServletRequest http) {
 		HttpSession session = http.getSession(false);
 		return session != null && session.getAttribute(AuthController.SESSION_USER_ID) instanceof Long id ? id : null;

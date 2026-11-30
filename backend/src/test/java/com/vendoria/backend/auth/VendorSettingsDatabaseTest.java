@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/vendor/settings; all fixture rows roll back. */
+// Test integrasi database untuk pengaturan vendor.
 @SpringBootTest
 @Transactional
 class VendorSettingsDatabaseTest {
@@ -29,6 +30,7 @@ class VendorSettingsDatabaseTest {
 	private long vendorUser, otherUser, customer, admin;
 	private String token, vendorEmail, otherEmail;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -58,6 +60,7 @@ class VendorSettingsDatabaseTest {
 		return session;
 	}
 
+	// Butuh vendor aktif; membaca tidak membuat bisnis.
 	@Test
 	void requiresActiveVendorRoleAndNeverCreatesBusinessOnRead() throws Exception {
 		mvc.perform(get("/api/vendor/settings")).andExpect(status().isUnauthorized());
@@ -76,6 +79,7 @@ class VendorSettingsDatabaseTest {
 		mvc.perform(get("/api/vendor/settings").session(session(vendorUser))).andExpect(status().isForbidden());
 	}
 
+	// Update pemilik dan bisnis tanpa menyentuh kolom terlindungi.
 	@Test
 	void updatesOwnerAndBusinessProfilesWithoutTouchingProtectedColumns() throws Exception {
 		String newEmail = "updated-" + vendorEmail;
@@ -111,6 +115,7 @@ class VendorSettingsDatabaseTest {
 				.andExpect(jsonPath("$.business.rating").value(4.9));
 	}
 
+	// Email terkunci dilindungi; duplikat dan input salah ditolak.
 	@Test
 	void protectsLockedGoogleAndTwoFactorEmailsAndRejectsDuplicatesAndInvalidInputs() throws Exception {
 		mvc.perform(put("/api/vendor/settings/owner")

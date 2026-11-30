@@ -24,6 +24,7 @@ class CloudinaryBlobStore implements BlobStore {
 		cloudinary = new Cloudinary(ObjectUtils.asMap("cloud_name", cloudName.trim(), "api_key", apiKey.trim(), "api_secret", apiSecret.trim(), "secure", true)); // trim: .env sering membawa spasi/CR di tepi
 	}
 
+	// Unggah; menimpa bila kunci sama.
 	@Override public void put(Kind kind, String key, byte[] bytes) throws IOException {
 		try {
 			cloudinary.uploader().upload(bytes, ObjectUtils.asMap("public_id", publicId(kind, key), "resource_type", kind.resourceType,
@@ -31,6 +32,7 @@ class CloudinaryBlobStore implements BlobStore {
 		} catch (RuntimeException e) { throw failed("upload", e); }
 	}
 
+	// Unduh berkas lewat HTTP.
 	@Override public byte[] get(Kind kind, String key) throws IOException {
 		var response = send(kind, key, "GET", HttpResponse.BodyHandlers.ofByteArray());
 		if (response.statusCode() == 404) throw new FileNotFoundException(key);
@@ -38,6 +40,7 @@ class CloudinaryBlobStore implements BlobStore {
 		return response.body();
 	}
 
+	// Cek keberadaan tanpa mengunduh isi.
 	@Override public boolean exists(Kind kind, String key) throws IOException {
 		int status = send(kind, key, "HEAD", HttpResponse.BodyHandlers.discarding()).statusCode();
 		if (status == 404) return false;
@@ -45,6 +48,7 @@ class CloudinaryBlobStore implements BlobStore {
 		return true;
 	}
 
+	// Hapus berkas dan batalkan cache CDN.
 	@Override public void delete(Kind kind, String key) throws IOException {
 		try {
 			cloudinary.uploader().destroy(publicId(kind, key), ObjectUtils.asMap("resource_type", kind.resourceType,
@@ -52,6 +56,7 @@ class CloudinaryBlobStore implements BlobStore {
 		} catch (RuntimeException e) { throw failed("hapus", e); }
 	}
 
+	// Membangun URL Cloudinary lalu mengirim request HTTP.
 	private <T> HttpResponse<T> send(Kind kind, String key, String method, HttpResponse.BodyHandler<T> handler) throws IOException {
 		var url = cloudinary.url().resourceType(kind.resourceType).type(kind.deliveryType).secure(true)
 				.signed(!kind.deliveryType.equals("upload")); // authenticated wajib URL bertanda tangan
@@ -69,5 +74,6 @@ class CloudinaryBlobStore implements BlobStore {
 		return new IOException("Cloudinary " + action + " gagal", e);
 	}
 
+	// Letak berkas di Cloudinary: vendoria/<jenis>/<key>.
 	private static String publicId(Kind kind, String key) { return "vendoria/" + kind.name().toLowerCase() + "/" + key; }
 }

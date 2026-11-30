@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL fixture data; every row is rolled back after each test. */
+// Test integrasi database untuk notifikasi customer.
 @SpringBootTest
 @Transactional
 class CustomerNotificationDatabaseTest {
@@ -27,6 +28,7 @@ class CustomerNotificationDatabaseTest {
     MockMvc mvc;
     long customer,other,vendorUser,admin,vendor;
     String token;
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc=new JdbcTemplate(source); token=UUID.randomUUID().toString();
         mvc=MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r->{r.setRemoteAddr(token);return r;})).build();
@@ -48,6 +50,7 @@ class CustomerNotificationDatabaseTest {
     }
     String ids(String... ids) { return "{\"ids\":["+String.join(",",Arrays.stream(ids).map(id->"\""+id+"\"").toList())+"]}"; }
 
+    // Baca dan tulis hanya untuk customer aktif yang login.
     @Test void onlyActiveAuthenticatedCustomersCanReadAndWrite() throws Exception {
         mvc.perform(get("/api/customer/notifications")).andExpect(status().isUnauthorized());
         for(long user:new long[]{vendorUser,admin}) {
@@ -59,10 +62,12 @@ class CustomerNotificationDatabaseTest {
         read(customer,ids("c:o:1:done")).andExpect(status().isForbidden());
         list(Long.MAX_VALUE).andExpect(status().isUnauthorized());
     }
+    // Akun kosong tidak punya notifikasi KYC karangan atau hitungan belum dibaca.
     @Test void emptyAccountHasNoInventedKycOrUnreadCount() throws Exception {
         list(customer).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
             .andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.unread").value(0)).andExpect(jsonPath("$.total").value(0));
     }
+    // Customer belum terverifikasi mendapat pengingat KYC sampai mengajukan.
     @Test void unverifiedCustomerGetsOwnKycReminderUntilVerificationStarts() throws Exception {
         jdbc.update("update pengguna set status_verifikasi='belum_diverifikasi' where user_id=?",customer);
         list(customer).andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.unread").value(1))
@@ -73,6 +78,7 @@ class CustomerNotificationDatabaseTest {
         jdbc.update("update pengguna set status_verifikasi='menunggu' where user_id=?",customer);
         assertEquals(0,service.list(customer).total());
     }
+    // Hanya data milik sendiri yang masuk.
     @Test void onlyOwnersOrdersKycPaymentsRefundsAndClaimsAreIncluded() throws Exception {
         long own=order(customer,"dikonfirmasi"); order(other,"berjalan");
         long older=kyc(customer,"ditolak"),latest=kyc(customer,"menunggu");kyc(other,"terverifikasi");
@@ -89,6 +95,7 @@ class CustomerNotificationDatabaseTest {
             .andExpect(jsonPath("$.items[0].path").doesNotExist());
         assertEquals(2,service.list(other).total());
     }
+    // Status baca tersimpan, aman diulang, dan menolak id asing atau karangan.
     @Test void readIsPersistentIdempotentAndRejectsForeignOrInventedEvents() throws Exception {
         long own=order(customer,"dikonfirmasi"),foreign=order(other,"dikonfirmasi");
         String key="c:o:"+own+":confirmed";
@@ -99,6 +106,7 @@ class CustomerNotificationDatabaseTest {
         assertEquals(1,service.list(other).unread());
         assertEquals(0,jdbc.queryForObject("select count(*) from notifikasi_admin where user_id=?",Integer.class,other));
     }
+    // Perubahan status memunculkan notifikasi baru dengan waktu riwayat yang benar.
     @Test void statusChangesProduceNewUnreadEventWithActualHistoryTime() throws Exception {
         long own=order(customer,"menunggu_konfirmasi");
         read(customer,ids("c:o:"+own+":review")).andExpect(status().isNoContent());
@@ -109,6 +117,7 @@ class CustomerNotificationDatabaseTest {
         assertEquals("c:o:"+own+":confirmed",result.items().getFirst().id());
         assertTrue(java.time.Instant.parse(result.items().getFirst().createdAt()).isAfter(java.time.Instant.now()));
     }
+    // Hitungan belum dibaca dan "tandai semua" mencakup lebih dari 50 yang ditampilkan.
     @Test void unreadCountAndMarkAllCoverMoreThanTheFiftyDisplayedEvents() throws Exception {
         for(int n=0;n<55;n++) order(customer,"selesai");
         order(other,"selesai");
@@ -118,6 +127,7 @@ class CustomerNotificationDatabaseTest {
         assertEquals(0,service.list(customer).unread());assertEquals(1,service.list(other).unread());
         assertEquals(55,jdbc.queryForObject("select count(*) from notifikasi_admin where user_id=?",Integer.class,customer));
     }
+    // Validasi, header, dan origin ditegakkan.
     @Test void validationMutationHeaderAndOriginAreEnforced() throws Exception {
         for(String body:new String[]{"{}","{\"ids\":[]}","{\"ids\":[null]}","{\"ids\":[\"kyc:1\"]}","{\"ids\":[\"c:o:1:drop;\"]}"})
             read(customer,body).andExpect(status().isBadRequest());

@@ -21,9 +21,12 @@ class UnpaidOrderExpiry {
         this.jdbc = jdbc; this.payments = payments; this.hours = hours; this.confirmHours = confirmHours;
     }
 
+    // Berjalan tiap 10 menit.
     @Scheduled(fixedDelay = 600_000, initialDelay = 60_000)
     void expire() {
+        // Pertama: pesanan yang tidak dikonfirmasi vendor.
         cancelUnconfirmed();
+        // Kedua: pesanan yang depositnya belum dibayar melewati batas jam.
         List<Long> stale = jdbc.queryForList(
             "select order_id from pemesanan where status_pesanan='menunggu_pembayaran' and tanggal_pemesanan<now()-make_interval(hours=>?)",
             Long.class, hours);
@@ -32,6 +35,7 @@ class UnpaidOrderExpiry {
                 // Tanya Midtrans dulu: webhook bisa tidak sampai, dan pesanan yang sudah dibayar tidak boleh dibatalkan.
                 jdbc.queryForList("select distinct regexp_replace(referensi_eksternal,'-[0-9]+$','') from pembayaran where order_id=? and status='menunggu'",
                     String.class, order).forEach(payments::sync);
+                // Batalkan dan catat riwayat dalam satu pernyataan; pembayaran 'menunggu' yang masih baru (< 2 jam) menunda pembatalan.
                 jdbc.update("""
                     with cancelled as (
                       update pemesanan p set status_pesanan='dibatalkan' where p.order_id=? and p.status_pesanan='menunggu_pembayaran'
@@ -49,6 +53,7 @@ class UnpaidOrderExpiry {
     /** Vendor diam atau dinonaktifkan: batal dan depositnya dicatat untuk dikembalikan, dalam satu pernyataan. */
     private void cancelUnconfirmed() {
         // Batas dihitung sejak deposit lunas (masuk 'menunggu_konfirmasi'), bukan sejak pesanan dibuat.
+        // Satu pernyataan CTE: batalkan pesanan, catat riwayat, dan buat pengembalian deposit.
         jdbc.update("""
             with cancelled as (
               update pemesanan p set status_pesanan='dibatalkan' where p.status_pesanan='menunggu_konfirmasi'

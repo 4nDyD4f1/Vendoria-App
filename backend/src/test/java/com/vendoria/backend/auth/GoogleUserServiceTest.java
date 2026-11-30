@@ -19,11 +19,13 @@ import org.mockito.ArgumentCaptor;
 import com.vendoria.backend.auth.GoogleUserService.GoogleLoginException;
 
 // Repository di-mock: tidak menulis ke db_vendoria.
+// Unit test pencocokan akun Google.
 class GoogleUserServiceTest {
 
 	private final PenggunaRepository repo = mock(PenggunaRepository.class);
 	private final GoogleUserService service = new GoogleUserService(repo);
 
+	// "sub" yang dikenal langsung dipakai tanpa melihat email.
 	@Test
 	void subSudahDikenalLangsungDipakaiTanpaMelihatEmail() {
 		Pengguna ada = mock(Pengguna.class);
@@ -35,6 +37,7 @@ class GoogleUserServiceTest {
 		verify(repo, never()).saveAndFlush(any());
 	}
 
+	// Pengguna baru dibuat sebagai customer tanpa telepon dengan hash acak.
 	@Test
 	void penggunaBaruDibuatSebagaiCustomerTanpaTeleponDenganHashAcak() {
 		when(repo.findByGoogleSub("S1")).thenReturn(Optional.empty());
@@ -55,6 +58,7 @@ class GoogleUserServiceTest {
 		assertTrue(p.getPasswordHash().startsWith("$2")); // BCrypt dari rahasia acak, bukan password siapa pun
 	}
 
+	// Nama kosong diganti bagian depan email.
 	@Test
 	void namaKosongMemakaiBagianDepanEmail() {
 		when(repo.findByGoogleSub("S1")).thenReturn(Optional.empty());
@@ -64,6 +68,7 @@ class GoogleUserServiceTest {
 		assertEquals("budi", service.findOrCreate("S1", "budi@mail.com", true, null).getNama());
 	}
 
+	// Email yang sudah terdaftar ditautkan ke Google.
 	@Test
 	void emailSudahTerdaftarDenganPasswordDitautkanKeGoogle() {
 		Pengguna lama = mock(Pengguna.class);
@@ -77,6 +82,7 @@ class GoogleUserServiceTest {
 		verify(repo, never()).saveAndFlush(any());
 	}
 
+	// Email yang tertaut ke Google lain ditolak, tidak ditimpa.
 	@Test
 	void emailSudahTertautKeAkunGoogleLainDitolakDanTidakDitimpa() {
 		Pengguna lama = mock(Pengguna.class);
@@ -89,6 +95,7 @@ class GoogleUserServiceTest {
 		verify(repo, never()).linkGoogle(any(), any());
 	}
 
+	// Email belum terverifikasi tidak boleh membuat/menautkan akun.
 	@Test
 	void emailBelumTerverifikasiTidakBolehMembuatAtauMenautkanAkun() {
 		when(repo.findByGoogleSub("S1")).thenReturn(Optional.empty());
@@ -105,6 +112,7 @@ class GoogleUserServiceTest {
 		verify(repo, never()).linkGoogle(any(), any());
 	}
 
+	// Foto hanya disimpan bila https dan memang berubah.
 	@Test
 	void fotoProfilHanyaDisimpanBilaHttpsDanBerubah() {
 		Pengguna p = mock(Pengguna.class);

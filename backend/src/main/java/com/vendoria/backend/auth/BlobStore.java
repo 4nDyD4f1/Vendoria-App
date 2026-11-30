@@ -11,6 +11,7 @@ interface BlobStore {
 		Kind(String resourceType, String deliveryType) { this.resourceType = resourceType; this.deliveryType = deliveryType; }
 	}
 
+	// Simpan byte dengan kunci tertentu.
 	void put(Kind kind, String key, byte[] bytes) throws IOException;
 
 	/** @throws java.io.FileNotFoundException bila tidak ada; IOException lain bila penyimpanan gagal. */

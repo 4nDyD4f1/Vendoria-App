@@ -7,6 +7,8 @@
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
 
+-- Skema lengkap database (hasil pg_dump). Komentar penjelasan akan hilang bila berkas ini di-dump ulang.
+-- Pengaturan sesi psql selama pemulihan.
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
@@ -27,6 +29,7 @@ SET default_table_access_method = heap;
 -- Name: alamat_acara; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Alamat acara tersimpan milik customer.
 CREATE TABLE public.alamat_acara (
     alamat_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -43,6 +46,7 @@ CREATE TABLE public.alamat_acara (
 -- Name: alamat_acara_alamat_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
+-- Blok "ADD GENERATED ... AS IDENTITY" seperti ini membuat primary key bernomor otomatis; pola sama dipakai tabel lain.
 ALTER TABLE public.alamat_acara ALTER COLUMN alamat_id ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME public.alamat_acara_alamat_id_seq
     START WITH 1
@@ -57,6 +61,7 @@ ALTER TABLE public.alamat_acara ALTER COLUMN alamat_id ADD GENERATED ALWAYS AS I
 -- Name: bukti_klaim; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Berkas bukti klaim. Tidak dirujuk kode backend saat ini.
 CREATE TABLE public.bukti_klaim (
     bukti_id bigint NOT NULL,
     klaim_id bigint NOT NULL,
@@ -84,6 +89,7 @@ ALTER TABLE public.bukti_klaim ALTER COLUMN bukti_id ADD GENERATED ALWAYS AS IDE
 -- Name: cek_barang; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Bukti kondisi barang (foto + catatan) saat serah terima dan pengembalian.
 CREATE TABLE public.cek_barang (
     cek_barang_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -115,6 +121,7 @@ ALTER TABLE public.cek_barang ALTER COLUMN cek_barang_id ADD GENERATED ALWAYS AS
 -- Name: detail_item; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Rincian alat per pesanan; harga disalin saat disewa agar riwayat tidak berubah.
 CREATE TABLE public.detail_item (
     order_detail_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -146,6 +153,7 @@ ALTER TABLE public.detail_item ALTER COLUMN order_detail_id ADD GENERATED ALWAYS
 -- Name: foto_item; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Foto alat; urutan terkecil menjadi foto utama.
 CREATE TABLE public.foto_item (
     foto_id bigint NOT NULL,
     item_id bigint NOT NULL,
@@ -173,6 +181,7 @@ ALTER TABLE public.foto_item ALTER COLUMN foto_id ADD GENERATED ALWAYS AS IDENTI
 -- Name: item; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Alat yang disewakan vendor; status aktif/nonaktif/arsip. minimal_dp = deposit jaminan per unit.
 CREATE TABLE public.item (
     item_id bigint NOT NULL,
     vendor_id bigint NOT NULL,
@@ -211,6 +220,7 @@ ALTER TABLE public.item ALTER COLUMN item_id ADD GENERATED ALWAYS AS IDENTITY (
 -- Name: kategori; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Kategori alat.
 CREATE TABLE public.kategori (
     kategori_id bigint NOT NULL,
     nama_kategori character varying(100) NOT NULL,
@@ -236,6 +246,7 @@ ALTER TABLE public.kategori ALTER COLUMN kategori_id ADD GENERATED ALWAYS AS IDE
 -- Name: keranjang; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Keranjang customer.
 CREATE TABLE public.keranjang (
     user_id bigint NOT NULL,
     item_id bigint NOT NULL,
@@ -249,6 +260,7 @@ CREATE TABLE public.keranjang (
 -- Name: klaim; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Klaim vendor (jenis kerusakan) dan laporan customer (jenis lainnya).
 CREATE TABLE public.klaim (
     klaim_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -290,6 +302,7 @@ ALTER TABLE public.klaim ALTER COLUMN klaim_id ADD GENERATED ALWAYS AS IDENTITY 
 -- Name: kyc_verifikasi; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Pengajuan verifikasi identitas; dokumen_url menunjuk ke penyimpanan privat terenkripsi.
 CREATE TABLE public.kyc_verifikasi (
     kyc_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -323,6 +336,7 @@ ALTER TABLE public.kyc_verifikasi ALTER COLUMN kyc_id ADD GENERATED ALWAYS AS ID
 -- Name: notifikasi_admin; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Status baca/hapus notifikasi per pengguna (dipakai admin, vendor, dan customer).
 CREATE TABLE public.notifikasi_admin (
     user_id bigint NOT NULL,
     kunci character varying(40) NOT NULL,
@@ -335,6 +349,7 @@ CREATE TABLE public.notifikasi_admin (
 -- Name: pembayaran; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Pembayaran customer: jenis deposit atau pelunasan.
 CREATE TABLE public.pembayaran (
     pembayaran_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -373,6 +388,7 @@ ALTER TABLE public.pembayaran ALTER COLUMN pembayaran_id ADD GENERATED ALWAYS AS
 -- Name: pemesanan; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Pesanan sewa dari satu customer ke satu vendor; CHECK menjaga status, tanggal, dan nilai uang.
 CREATE TABLE public.pemesanan (
     order_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -416,6 +432,7 @@ ALTER TABLE public.pemesanan ALTER COLUMN order_id ADD GENERATED ALWAYS AS IDENT
 -- Name: pencairan_dana; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Pencairan dana ke vendor, beserta rincian biaya dan salinan rekening tujuan.
 CREATE TABLE public.pencairan_dana (
     pencairan_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -459,6 +476,7 @@ ALTER TABLE public.pencairan_dana ALTER COLUMN pencairan_id ADD GENERATED ALWAYS
 -- Name: pengembalian_dana; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Pengembalian dana ke customer, ditransfer manual oleh admin.
 CREATE TABLE public.pengembalian_dana (
     pengembalian_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -494,6 +512,7 @@ ALTER TABLE public.pengembalian_dana ALTER COLUMN pengembalian_id ADD GENERATED 
 -- Name: pengguna; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Semua akun: customer, vendor, dan admin.
 CREATE TABLE public.pengguna (
     user_id bigint NOT NULL,
     nama character varying(120) NOT NULL,
@@ -535,6 +554,7 @@ ALTER TABLE public.pengguna ALTER COLUMN user_id ADD GENERATED ALWAYS AS IDENTIT
 -- Name: rekening_refund; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Rekening tujuan refund milik customer.
 CREATE TABLE public.rekening_refund (
     rekening_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -566,6 +586,7 @@ ALTER TABLE public.rekening_refund ALTER COLUMN rekening_id ADD GENERATED ALWAYS
 -- Name: rekening_vendor; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Rekening pencairan milik vendor (satu per vendor).
 CREATE TABLE public.rekening_vendor (
     vendor_id bigint NOT NULL,
     bank character varying(20) NOT NULL,
@@ -582,6 +603,7 @@ CREATE TABLE public.rekening_vendor (
 -- Name: riwayat_status_pesanan; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Jejak perubahan status pesanan.
 CREATE TABLE public.riwayat_status_pesanan (
     riwayat_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -611,6 +633,7 @@ ALTER TABLE public.riwayat_status_pesanan ALTER COLUMN riwayat_id ADD GENERATED 
 -- Name: ulasan; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Ulasan: satu per pesanan.
 CREATE TABLE public.ulasan (
     ulasan_id bigint NOT NULL,
     order_id bigint NOT NULL,
@@ -641,6 +664,7 @@ ALTER TABLE public.ulasan ALTER COLUMN ulasan_id ADD GENERATED ALWAYS AS IDENTIT
 -- Name: v_laporan_transaksi; Type: VIEW; Schema: public; Owner: -
 --
 
+-- View ringkasan transaksi per pesanan (terbayar, dicairkan, dikembalikan). Tidak dirujuk kode backend saat ini.
 CREATE VIEW public.v_laporan_transaksi AS
  WITH bayar AS (
          SELECT pembayaran.order_id,
@@ -683,6 +707,7 @@ CREATE VIEW public.v_laporan_transaksi AS
 -- Name: vendor; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Profil bisnis vendor; status_aktif menentukan tampil tidaknya di katalog.
 CREATE TABLE public.vendor (
     vendor_id bigint NOT NULL,
     user_id bigint NOT NULL,
@@ -720,6 +745,7 @@ ALTER TABLE public.vendor ALTER COLUMN vendor_id ADD GENERATED ALWAYS AS IDENTIT
 -- Name: wishlist; Type: TABLE; Schema: public; Owner: -
 --
 
+-- Alat favorit customer.
 CREATE TABLE public.wishlist (
     user_id bigint NOT NULL,
     item_id bigint NOT NULL,
@@ -733,6 +759,7 @@ CREATE TABLE public.wishlist (
 -- Name: alamat_acara alamat_acara_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
+-- Primary key dan UNIQUE constraint tiap tabel.
 ALTER TABLE ONLY public.alamat_acara
     ADD CONSTRAINT alamat_acara_pkey PRIMARY KEY (alamat_id);
 
@@ -981,6 +1008,7 @@ ALTER TABLE ONLY public.wishlist
 -- Name: idx_alamat_acara_user; Type: INDEX; Schema: public; Owner: -
 --
 
+-- Indeks untuk mempercepat query, termasuk indeks unik parsial yang menegakkan aturan bisnis (satu utama, satu pencairan aktif, email unik).
 CREATE INDEX idx_alamat_acara_user ON public.alamat_acara USING btree (user_id);
 
 
@@ -1149,6 +1177,7 @@ CREATE UNIQUE INDEX uq_rekening_refund_utama ON public.rekening_refund USING btr
 -- Name: alamat_acara alamat_acara_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
+-- Foreign key: CASCADE ikut terhapus, SET NULL dikosongkan, RESTRICT menolak penghapusan data yang masih dipakai.
 ALTER TABLE ONLY public.alamat_acara
     ADD CONSTRAINT alamat_acara_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.pengguna(user_id) ON DELETE CASCADE;
 

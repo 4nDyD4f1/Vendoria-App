@@ -1,5 +1,6 @@
 -- Laporan pesanan oleh customer memakai tabel klaim.
 -- Hanya menambah kolom (data lama tetap), aman dijalankan ulang.
+-- jenis: 'kerusakan' diajukan vendor, selain itu laporan customer; kolom lain menyimpan alat, unit, foto, tanggapan, dan waktu barang kembali.
 alter table klaim
   add column if not exists jenis varchar(20) not null default 'kerusakan'
     check (jenis in ('kerusakan','tidak_sampai','tidak_sesuai','kurang','tidak_berfungsi','lainnya')),

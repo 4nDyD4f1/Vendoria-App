@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.AuthDtos.AdministratorRequest;
 
 // Unit test murni (repository di-mock): tidak menulis ke db_vendoria.
+// Unit test AdministratorService dengan repository tiruan.
 class AdministratorServiceTest {
 
 	private final PenggunaRepository repo = mock(PenggunaRepository.class);
@@ -44,23 +45,27 @@ class AdministratorServiceTest {
 		return HttpStatus.valueOf(assertThrows(ResponseStatusException.class, r::run).getStatusCode().value());
 	}
 
+	// Tanpa login ditolak 401.
 	@Test
 	void tanpaLoginDitolak401() {
 		assertEquals(HttpStatus.UNAUTHORIZED, status(() -> service.daftar(null)));
 	}
 
+	// Customer ditolak 403.
 	@Test
 	void customerDitolak403() {
 		akun(1, "customer", "Aktif");
 		assertEquals(HttpStatus.FORBIDDEN, status(() -> service.daftar(1L)));
 	}
 
+	// Admin nonaktif ditolak 403.
 	@Test
 	void adminNonaktifDitolak403() {
 		akun(1, "admin", "Nonaktif");
 		assertEquals(HttpStatus.FORBIDDEN, status(() -> service.daftar(1L)));
 	}
 
+	// Admin baru disimpan dengan hash dan email huruf kecil.
 	@Test
 	void adminMenambahDenganHashDanEmailHurufKecil() {
 		akun(1, "admin", "Aktif");
@@ -80,12 +85,14 @@ class AdministratorServiceTest {
 		assertEquals("Aktif", res.status());
 	}
 
+	// Tambah tanpa kata sandi ditolak 400.
 	@Test
 	void tambahTanpaKataSandiDitolak400() {
 		akun(1, "admin", "Aktif");
 		assertEquals(HttpStatus.BAD_REQUEST, status(() -> service.tambah(1L, req("Aktif", null))));
 	}
 
+	// Email yang sudah ada ditolak 409.
 	@Test
 	void tambahEmailSudahAdaDitolak409() {
 		akun(1, "admin", "Aktif");
@@ -94,6 +101,7 @@ class AdministratorServiceTest {
 		verify(repo, never()).saveAndFlush(any());
 	}
 
+	// Boleh mengubah diri sendiri, tetapi tidak boleh menonaktifkan diri.
 	@Test
 	void ubahDiriSendiriBolehTapiTakBolehMenonaktifkanDiri() {
 		akun(1, "admin", "Aktif");
@@ -103,6 +111,7 @@ class AdministratorServiceTest {
 		verify(repo).updateAdmin(1L, "Nabila", "nabila@mail.com", "Aktif", null);
 	}
 
+	// Ubah admin lain tanpa kata sandi tidak menyentuh kata sandinya.
 	@Test
 	void ubahAdminLainTanpaKataSandiTidakMenyentuhKataSandi() {
 		akun(1, "admin", "Aktif");
@@ -115,6 +124,7 @@ class AdministratorServiceTest {
 		verify(repo, never()).updatePassword(any(), any());
 	}
 
+	// Email milik akun lain ditolak 409.
 	@Test
 	void ubahEmailMilikAkunLainDitolak409() {
 		akun(1, "admin", "Aktif");
@@ -125,6 +135,7 @@ class AdministratorServiceTest {
 		assertEquals(HttpStatus.CONFLICT, status(() -> service.ubah(1L, 2L, req("Aktif", null))));
 	}
 
+	// Akun non-admin tidak bisa diubah/dihapus lewat endpoint ini.
 	@Test
 	void akunNonAdminTakBisaDiubahAtauDihapusLewatEndpointIni() {
 		akun(1, "admin", "Aktif");
@@ -134,6 +145,7 @@ class AdministratorServiceTest {
 		verify(repo, never()).deleteById(any());
 	}
 
+	// Menghapus diri sendiri ditolak 400.
 	@Test
 	void hapusDiriSendiriDitolak400() {
 		akun(1, "admin", "Aktif");
@@ -141,6 +153,7 @@ class AdministratorServiceTest {
 		verify(repo, never()).deleteById(any());
 	}
 
+	// Menghapus admin yang masih dirujuk data lain ditolak 409.
 	@Test
 	void hapusAdminYangSudahPunyaRiwayatDitolak409() {
 		akun(1, "admin", "Aktif");
@@ -149,6 +162,7 @@ class AdministratorServiceTest {
 		assertEquals(HttpStatus.CONFLICT, status(() -> service.hapus(1L, 2L)));
 	}
 
+	// Menghapus admin lain berhasil.
 	@Test
 	void hapusAdminLainBerhasil() {
 		akun(1, "admin", "Aktif");

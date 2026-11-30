@@ -1,6 +1,8 @@
 -- Status keamanan saja. Hash password dan seluruh data lama dipertahankan.
 BEGIN;
+-- Penanda 2FA lewat email.
 ALTER TABLE public.pengguna ADD COLUMN IF NOT EXISTS two_factor_email boolean NOT NULL DEFAULT false;
+-- Blok ini hanya jalan sekali, saat kolom password_dibuat belum ada.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns

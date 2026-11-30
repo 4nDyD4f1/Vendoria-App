@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/vendor/dashboard; all fixture rows roll back. */
+// Test integrasi database untuk dashboard vendor.
 @SpringBootTest
 @Transactional
 class VendorDashboardDatabaseTest {
@@ -29,6 +30,7 @@ class VendorDashboardDatabaseTest {
 	private long vendorUser, noBusinessUser, otherVendorUser, customer;
 	private String token;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -59,12 +61,14 @@ class VendorDashboardDatabaseTest {
 				""", Long.class, customer, vendorId, "VND-VD" + suffix + "-" + token.substring(0, 6), total, status);
 	}
 
+	// Hanya vendor.
 	@Test
 	void dashboardIsVendorOnly() throws Exception {
 		mvc.perform(get("/api/vendor/dashboard")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/vendor/dashboard").session(session(customer))).andExpect(status().isForbidden());
 	}
 
+	// Vendor tanpa bisnis mendapat ringkasan kosong.
 	@Test
 	void vendorWithoutBusinessGetsEmptySummary() throws Exception {
 		mvc.perform(get("/api/vendor/dashboard").session(session(noBusinessUser))).andExpect(status().isOk())
@@ -72,6 +76,7 @@ class VendorDashboardDatabaseTest {
 				.andExpect(jsonPath("$.weekly.length()").value(8)).andExpect(jsonPath("$.payout.amount").value(0)).andExpect(jsonPath("$.rating").isEmpty());
 	}
 
+	// Ringkasan hanya menghitung data vendor ini.
 	@Test
 	void summaryCountsOnlyThisVendorsOrdersClaimsAndRevenue() throws Exception {
 		long vendorId = jdbc.queryForObject("insert into vendor(user_id, nama_vendor) values (?, 'Roder Dashboard') returning vendor_id", Long.class, vendorUser);

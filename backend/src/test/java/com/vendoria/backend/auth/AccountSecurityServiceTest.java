@@ -14,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.AccountSecurityDtos.*;
 
+// Unit test AccountSecurityService (tanpa database).
 class AccountSecurityServiceTest {
 	private final PenggunaRepository repo = mock(PenggunaRepository.class);
 	private final ResendMailer mailer = mock(ResendMailer.class);
@@ -45,6 +46,7 @@ class AccountSecurityServiceTest {
 		return captor.getValue();
 	}
 
+	// Login 2FA belum membuat sesi login sebelum OTP; redirect sesuai peran.
 	@Test
 	void loginDoesNotAuthenticateBeforeOtpAndRedirectsByRole() {
 		when(user.isTwoFactorEmail()).thenReturn(true);
@@ -67,6 +69,7 @@ class AccountSecurityServiceTest {
 		}
 	}
 
+	// Tanpa 2FA, login langsung membuat sesi baru.
 	@Test
 	void withoutTwoFactorLoginCreatesFreshSessionImmediately() {
 		MockHttpServletRequest request = new MockHttpServletRequest();
@@ -79,6 +82,7 @@ class AccountSecurityServiceTest {
 		verifyNoInteractions(mailer);
 	}
 
+	// Akun dinonaktifkan atau sandi berubah menggagalkan login yang tertunda.
 	@Test
 	void disabledAccountOrChangedPasswordCannotCompletePendingLogin() {
 		when(user.isTwoFactorEmail()).thenReturn(true);
@@ -94,6 +98,7 @@ class AccountSecurityServiceTest {
 		assertNull(request.getSession().getAttribute(AuthController.SESSION_USER_ID));
 	}
 
+	// Saklar 2FA hanya ditulis setelah OTP, dan OTP-nya tak bisa dipakai untuk login.
 	@Test
 	void toggleOnlyWritesAfterOtpAndCannotBeReusedAsLogin() {
 		when(repo.updateTwoFactor(any(), any(), any(), anyBoolean())).thenReturn(1);
@@ -114,6 +119,7 @@ class AccountSecurityServiceTest {
 		assertEquals("/vendor/keamanan", service.verify(request, code()).redirect());
 	}
 
+	// Ganti sandi mensyaratkan sandi lama dan hanya menyimpan hash BCrypt.
 	@Test
 	void existingPasswordRequiresCurrentPasswordAndStoresOnlyBcrypt() {
 		var session = authenticated();
@@ -127,6 +133,7 @@ class AccountSecurityServiceTest {
 		assertTrue(encoder.matches("NewPassword123", hash.getValue()));
 	}
 
+	// Membuat sandi pada akun Google atau akun lama butuh bukti kepemilikan email.
 	@Test
 	void googleCreatePasswordRequiresEmailProofForNewAndLegacyAccounts() {
 		when(repo.changeOwnPassword(any(), any(), any())).thenReturn(1);
@@ -142,6 +149,7 @@ class AccountSecurityServiceTest {
 		verify(repo, times(2)).changeOwnPassword(eq(7L), eq(currentHash), anyString());
 	}
 
+	// Menolak tanpa login, konfirmasi beda, dan sandi melebihi 72 byte.
 	@Test
 	void rejectsUnauthenticatedMismatchedAndMultibyteOversizedPasswords() {
 		assertThrows(ResponseStatusException.class, () -> service.get(null));

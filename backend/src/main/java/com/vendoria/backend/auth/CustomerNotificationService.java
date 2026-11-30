@@ -9,10 +9,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.auth.CustomerNotificationDtos.*;
 
+// Notifikasi tidak disimpan sebagai baris: dihitung dari data pesanan/KYC/pembayaran/refund/klaim.
 @Service
+// Yang disimpan hanya status "sudah dibaca" per kunci notifikasi di tabel notifikasi_admin.
 class CustomerNotificationService {
     // All event sources are restricted to the session's owner before joining read state.
     // Short, customer-specific keys fit the existing varchar(40) and cannot overlap vendor/admin keys.
+    // CTE SQL bersama. own_orders = pesanan milik user ('settle' = menunggu pelunasan);
+    // events = gabungan (union all) notifikasi pesanan, KYC terbaru, ajakan KYC, pembayaran, refund, dan klaim.
+    // Tiap baris: id (berubah bila status berubah, sehingga muncul lagi sebagai belum dibaca), kind, title, body, occurred.
     private static final String EVENTS = """
         with own_orders as (select p.*,case when """ + OrderMoney.AWAITING + """
           then 'settle' else p.status_pesanan end as state from pemesanan p where p.user_id=?), events as (
@@ -92,20 +97,27 @@ class CustomerNotificationService {
     private final JdbcTemplate jdbc;
     CustomerNotificationService(JdbcTemplate jdbc) { this.jdbc=jdbc; }
 
+    // REPEATABLE_READ: hitungan dan daftar berasal dari data yang sama.
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     Listing list(Long actorId) {
         actor(actorId,false);
+        // Gabungkan dengan status baca dan buang yang sudah dihapus.
         String visible=" from events n left join notifikasi_admin s on s.user_id=? and s.kunci=n.id where s.dihapus_pada is null";
+        // Hitung total dan yang belum dibaca; actorId diulang untuk tiap tanda ? di query.
         var counts=jdbc.queryForMap(EVENTS+"select count(*) as total,count(*) filter(where s.dibaca_pada is null) as unread"+visible,actorId,actorId,actorId,actorId);
+        // Ambil 50 notifikasi terbaru.
         var items=jdbc.query(EVENTS+"select n.*,s.dibaca_pada"+visible+" order by n.occurred desc,n.id limit 50",(rs,n)->new Notification(
             rs.getString("id"),rs.getString("kind"),rs.getString("title"),rs.getString("body"),
             rs.getTimestamp("occurred").toInstant().toString(),rs.getTimestamp("dibaca_pada")!=null),actorId,actorId,actorId,actorId);
         return new Listing(items,((Number)counts.get("unread")).longValue(),((Number)counts.get("total")).longValue());
     }
+    // Tandai id tertentu sebagai dibaca.
     @Transactional
     void read(Long actorId,List<String> ids) { write(actorId,ids); }
+    // Tandai semuanya sebagai dibaca (ids = null).
     @Transactional
     void readAll(Long actorId) { write(actorId,null); }
+    // Upsert status baca. Hanya id yang ada di events milik user yang bisa ditulis; waktu baca pertama dipertahankan.
     private void write(Long actorId,List<String> ids) {
         actor(actorId,true);
         String query=EVENTS+"insert into notifikasi_admin(user_id,kunci,dibaca_pada) select ?,n.id,now() from events n"
@@ -114,6 +126,7 @@ class CustomerNotificationService {
         if(ids==null) jdbc.update(query,actorId,actorId,actorId,actorId);
         else jdbc.update(query,actorId,actorId,actorId,actorId,ids.stream().distinct().toArray(String[]::new));
     }
+    // Hanya customer aktif; baris pengguna dikunci untuk operasi tulis.
     private void actor(Long actorId,boolean lock) {
         if(actorId==null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Belum login");
         var users=jdbc.queryForList("select role,status_akun from pengguna where user_id=?"+(lock?" for update":""),actorId);

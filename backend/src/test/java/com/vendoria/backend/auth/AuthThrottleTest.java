@@ -15,6 +15,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import com.vendoria.backend.TooManyRequestsException;
 import com.vendoria.backend.auth.AuthDtos.LoginRequest;
 
+// Unit test pembatas percobaan dengan jam palsu.
 class AuthThrottleTest {
 
 	private final AtomicLong now = new AtomicLong(1_000_000);
@@ -24,6 +25,7 @@ class AuthThrottleTest {
 		return assertThrows(TooManyRequestsException.class, () -> throttle.checkAccount(email)).getRetryAfterSeconds();
 	}
 
+	// Dua gagal pertama gratis, lalu jeda naik bertahap dan tidak permanen.
 	@Test
 	void akunDuaGagalPertamaGratisLaluDelayNaikBertahapDanTidakPermanen() {
 		throttle.recordFailure("a@x.com");
@@ -39,6 +41,7 @@ class AuthThrottleTest {
 		assertEquals(4, retryAfter("a@x.com"));
 	}
 
+	// Jeda maksimum 5 menit; akun lain tidak terpengaruh.
 	@Test
 	void delayDibatasiLimaMenitDanAkunLainTidakTerpengaruh() {
 		for (int i = 0; i < 30; i++) {
@@ -48,6 +51,7 @@ class AuthThrottleTest {
 		assertDoesNotThrow(() -> throttle.checkAccount("b@x.com"));
 	}
 
+	// Login berhasil menghapus jeda.
 	@Test
 	void loginBerhasilMenghapusDelay() {
 		for (int i = 0; i < 5; i++) {
@@ -57,6 +61,7 @@ class AuthThrottleTest {
 		assertDoesNotThrow(() -> throttle.checkAccount("a@x.com"));
 	}
 
+	// Batas per IP berlaku per jendela waktu lalu pulih.
 	@Test
 	void ipDibatasiPerJendelaLaluPulih() {
 		for (int i = 0; i < AuthThrottle.IP_MAX; i++) {
@@ -70,6 +75,7 @@ class AuthThrottleTest {
 		assertDoesNotThrow(() -> throttle.checkIp("1.1.1.1"));
 	}
 
+	// Selama jeda, login ditolak walau sandinya benar.
 	@Test
 	void loginDiblokirSelamaDelayWalauPasswordBenar() {
 		var repo = mock(PenggunaRepository.class);

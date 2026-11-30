@@ -3,7 +3,9 @@ package com.vendoria.backend.auth;
 import java.util.List;
 import jakarta.validation.constraints.*;
 
+// DTO rekening dan pencairan dana vendor.
 final class VendorPayoutDtos {
+  // Body rekening pencairan; spasi dan strip pada nomor dibuang, toString disamarkan.
   record AccountInput(@NotBlank @Pattern(regexp="BCA|Mandiri|BRI|BNI",message="Pilih BCA, Mandiri, BRI, atau BNI") String bank,
       @NotBlank @Pattern(regexp="[0-9]{8,20}",message="Nomor rekening 8-20 digit angka") String number,
       @NotBlank @Size(max=120) String owner) {
@@ -20,6 +22,7 @@ final class VendorPayoutDtos {
       String reference, String requestedAt, String paidAt, long gross, long fee, double feePercent, long claimDeduction, long deposit) {}
   /** Dana yang bisa diajukan: pesanan selesai, tanpa klaim aktif, belum punya pencairan berlaku. amount = bersih (gross - fee - claimDeduction + deposit hangus); pesanan yang bersihnya <= 0 tidak ikut. */
   record Available(long amount, int orders, long gross, long fee, long claimDeduction, double feePercent, long deposit) {}
+  // Isi halaman pencairan, dan hasil pengajuan.
   record Listing(AccountState account, Available available, List<Payout> items) {}
   record Requested(int orders, long amount) {}
 }

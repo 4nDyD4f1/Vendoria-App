@@ -10,6 +10,7 @@ import com.vendoria.backend.auth.AuthDtos.UserResponse;
 import com.vendoria.backend.auth.ProfileDtos.ProfileRequest;
 
 @Service
+// Baca dan ubah profil milik akun yang sedang login.
 class ProfileService {
 
 	private final PenggunaRepository repo;
@@ -26,13 +27,16 @@ class ProfileService {
 	@Transactional
 	UserResponse update(Long userId, ProfileRequest req) {
 		Pengguna user = current(userId);
+		// Email tidak boleh berubah bila 2FA aktif (OTP dikirim ke email itu).
 		if (user.isTwoFactorEmail() && !AuthService.normalize(user.getEmail()).equals(req.email())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 					"Nonaktifkan autentikasi 2 langkah terlebih dahulu sebelum mengubah email");
 		}
+		// Email akun Google juga tidak boleh berubah.
 		if (user.getGoogleSub() != null && !AuthService.normalize(user.getEmail()).equals(req.email())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email dikelola oleh akun Google dan tidak dapat diubah");
 		}
+		// Tolak bila email sudah dipakai akun lain.
 		Pengguna other = repo.findByEmail(req.email()).orElse(null);
 		if (other != null && !other.getUserId().equals(userId)) {
 			throw emailTerpakai();
@@ -49,6 +53,7 @@ class ProfileService {
 		return UserResponse.from(current(userId));
 	}
 
+	// Akun harus login, masih ada, dan aktif.
 	private Pengguna current(Long userId) {
 		if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Belum login");
 		Pengguna user = repo.findById(userId)

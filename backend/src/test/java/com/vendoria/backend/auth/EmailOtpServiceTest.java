@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.vendoria.backend.TooManyRequestsException;
 import com.vendoria.backend.auth.EmailOtpService.Purpose;
 
+// Unit test OTP keamanan akun.
 class EmailOtpServiceTest {
 	private final AtomicLong now = new AtomicLong(1_000_000);
 	private final ResendMailer mailer = mock(ResendMailer.class);
@@ -31,6 +32,7 @@ class EmailOtpServiceTest {
 		return captor.getValue();
 	}
 
+	// OTP 6 digit, terikat sesi dan tujuan, sekali pakai.
 	@Test
 	void sixDigitOtpIsSessionBoundSingleUseAndPurposeBound() {
 		var response = service.start(session, user, Purpose.LOGIN, null);
@@ -43,6 +45,7 @@ class EmailOtpServiceTest {
 		assertThrows(ResponseStatusException.class, () -> service.verify(session, code()));
 	}
 
+	// Kedaluwarsa setelah 10 menit.
 	@Test
 	void expiresAfterTenMinutes() {
 		service.start(session, user, Purpose.LOGIN, null);
@@ -51,6 +54,7 @@ class EmailOtpServiceTest {
 		assertThrows(ResponseStatusException.class, () -> service.resend(session));
 	}
 
+	// Kirim ulang tidak mereset hitungan percobaan maupun masa berlaku.
 	@Test
 	void attemptsAndExpiryDoNotResetOnResend() {
 		var initial = service.start(session, user, Purpose.LOGIN, null);
@@ -64,6 +68,7 @@ class EmailOtpServiceTest {
 		assertThrows(ResponseStatusException.class, () -> service.verify(session, code()));
 	}
 
+	// Batas kirim berlaku per akun lintas sesi dan tujuan.
 	@Test
 	void sendLimitIsPerAccountAcrossSessionsAndPurposes() {
 		for (int i = 0; i < 5; i++) {
@@ -73,6 +78,7 @@ class EmailOtpServiceTest {
 		assertThrows(TooManyRequestsException.class, () -> service.start(new MockHttpSession(), user, Purpose.LOGIN, null));
 	}
 
+	// Gagal kirim tidak membuat tantangan dan tidak menahan percobaan ulang.
 	@Test
 	void failedDeliveryDoesNotCreateChallengeOrLockOutRetry() {
 		doThrow(new IllegalStateException("test delivery failure")).doNothing()

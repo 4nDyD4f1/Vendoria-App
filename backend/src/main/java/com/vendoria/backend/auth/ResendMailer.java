@@ -33,6 +33,7 @@ class ResendMailer {
 	private final String apiKey;
 	private final String from;
 
+	// Menyiapkan HTTP client dengan batas waktu koneksi 5 detik dan baca 10 detik.
 	ResendMailer(@Value("${resend.api-key:}") String apiKey, @Value("${resend.from}") String from) {
 		var factory = new JdkClientHttpRequestFactory(
 				HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
@@ -48,16 +49,20 @@ class ResendMailer {
 				"Gunakan kode berikut untuk mengatur ulang kata sandi Anda.");
 	}
 
+	// OTP untuk aksi keamanan akun (login 2 langkah, buat password, dll.).
 	void sendSecurityOtp(String to, String otp, String idempotencyKey, String purpose) {
 		send(to, otp, idempotencyKey, "keamanan akun", "Verifikasi keamanan Vendoria",
 				"Gunakan kode berikut untuk " + purpose + ".");
 	}
 
+	// Inti pengiriman yang dipakai kedua jenis email.
 	private void send(String to, String otp, String idempotencyKey, String subject, String heading, String instruction) {
+		// Tanpa API key layanan email tidak bisa jalan -> 503.
 		if (apiKey.isBlank()) {
 			log.error("Variabel 'Resend' (API key) belum diisi");
 			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Layanan email belum dikonfigurasi");
 		}
+		// Payload sesuai API Resend: versi HTML dan teks polos.
 		Map<String, Object> body = Map.of(
 				"from", from,
 				"to", List.of(to),
@@ -66,6 +71,7 @@ class ResendMailer {
 				"text", instruction + " Kode verifikasi Vendoria Anda: " + otp + " (berlaku 10 menit). "
 						+ "Jika Anda tidak meminta ini, abaikan email ini.");
 
+		// Coba maksimum MAX_ATTEMPTS kali.
 		for (int attempt = 1; ; attempt++) {
 			try {
 				http.post().uri("/emails")
@@ -75,20 +81,24 @@ class ResendMailer {
 						.body(body)
 						.retrieve().toBodilessEntity();
 				return;
+			// Ditolak server: hanya 429 dan 5xx yang layak dicoba ulang.
 			} catch (RestClientResponseException e) {
 				int status = e.getStatusCode().value();
 				log.warn("Resend menolak pengiriman (status {}): {}", status, e.getResponseBodyAsString());
 				if (!(status == 429 || status >= 500) || attempt == MAX_ATTEMPTS) {
 					throw gagal();
 				}
+			// Gangguan jaringan/timeout: coba ulang.
 			} catch (ResourceAccessException e) {
 				log.warn("Resend tidak terjangkau: {}", e.getMessage());
 				if (attempt == MAX_ATTEMPTS) {
 					throw gagal();
 				}
 			}
+			// Jeda yang makin panjang antar percobaan.
 			try {
 				Thread.sleep(400L * attempt);
+			// Hormati sinyal interupsi thread.
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				throw gagal();
@@ -100,6 +110,7 @@ class ResendMailer {
 		return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Gagal mengirim email. Coba lagi beberapa saat.");
 	}
 
+	// Template HTML email berisi kode OTP.
 	private static String html(String otp, String heading, String instruction) {
 		return "<div style=\"font-family:Arial,sans-serif;max-width:420px;margin:auto;color:#3C2415\">"
 				+ "<h2>" + heading + "</h2>"

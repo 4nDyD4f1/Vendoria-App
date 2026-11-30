@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/admin/reports/*; all fixture rows roll back. */
+// Test integrasi database untuk laporan admin.
 @SpringBootTest
 @Transactional
 class AdminReportDatabaseTest {
@@ -30,6 +31,7 @@ class AdminReportDatabaseTest {
 	private long vendorUser, customer, admin, vendorId, payout;
 	private String code, vendorName;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -62,6 +64,7 @@ class AdminReportDatabaseTest {
 		return session;
 	}
 
+	// Laporan hanya untuk admin.
 	@Test
 	void reportsAreAdminOnly() throws Exception {
 		for (String path : new String[] {"/api/admin/reports/transactions", "/api/admin/reports/payouts"}) {
@@ -71,6 +74,7 @@ class AdminReportDatabaseTest {
 		}
 	}
 
+	// Transaksi bisa difilter tanggal dan statusnya dipetakan.
 	@Test
 	void transactionsFilterByDateAndMapStatus() throws Exception {
 		mvc.perform(get("/api/admin/reports/transactions").param("start", "2030-01-01").param("end", "2030-01-31").session(session(admin)))
@@ -90,6 +94,7 @@ class AdminReportDatabaseTest {
 				.andExpect(status().isBadRequest());
 	}
 
+	// Daftar pencairan memuat vendor, pesanan, dan jumlah.
 	@Test
 	void payoutsListShowsVendorOrderAndAmount() throws Exception {
 		mvc.perform(get("/api/admin/reports/payouts").session(session(admin)))
@@ -105,6 +110,7 @@ class AdminReportDatabaseTest {
 		return mvc.perform(header ? request.header("X-Admin-Payouts", "1") : request);
 	}
 
+	// Rekening tujuan tampil lengkap hanya selama masih harus ditransfer.
 	@Test
 	void payoutShowsDestinationAccountOnlyWhileItStillNeedsTransfer() throws Exception {
 		String mine = "$[?(@.order=='" + code + "')]";
@@ -114,6 +120,7 @@ class AdminReportDatabaseTest {
 		mvc.perform(get("/api/admin/reports/payouts").session(session(admin))).andExpect(jsonPath(mine + ".account").value("8830-••••-7992"));
 	}
 
+	// Status pencairan hanya maju dan butuh referensi transfer untuk selesai.
 	@Test
 	void decisionMovesForwardOnlyAndNeedsTransferReferenceToFinish() throws Exception {
 		decide(payout, admin, false, "{\"status\":\"diproses\"}").andExpect(status().isForbidden());
@@ -142,6 +149,7 @@ class AdminReportDatabaseTest {
 			decide(payout, admin, true, "{\"status\":\"" + back + "\"}").andExpect(status().isConflict());
 	}
 
+	// Pencairan yang masih menunggu bisa dibatalkan.
 	@Test
 	void pendingPayoutCanBeCancelled() throws Exception {
 		decide(payout, admin, true, "{\"status\":\"dibatalkan\"}").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("dibatalkan"));

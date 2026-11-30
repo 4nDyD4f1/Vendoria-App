@@ -4,6 +4,7 @@ import java.util.List;
 import jakarta.validation.constraints.*;
 import com.vendoria.backend.auth.VendorPayoutDtos.Available;
 
+// DTO dashboard dan notifikasi vendor.
 final class VendorDashboardDtos {
   /**
    * business = nama bisnis (null bila profil bisnis belum dibuat). verification = pengguna.status_verifikasi.
@@ -16,5 +17,6 @@ final class VendorDashboardDtos {
 
   /** id = kunci ('pesanan:12:konfirmasi', 'klaim:3:buka', 'pencairan:7:berhasil'); path = halaman vendor tujuan; createdAt = ISO. */
   record Notification(String id, String title, String body, String createdAt, String path, boolean read) {}
+  // Daftar kunci notifikasi; pola regex hanya menerima jenis yang dikenal.
   record Ids(@NotEmpty @Size(max=100) List<@NotBlank @Pattern(regexp="(pesanan|klaim|pencairan|kyc):[0-9]{1,18}:[a-z]{3,10}") String> ids) {}
 }

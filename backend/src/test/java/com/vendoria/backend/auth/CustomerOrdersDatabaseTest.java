@@ -30,6 +30,7 @@ import org.springframework.web.context.WebApplicationContext;
 @Transactional
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class CustomerOrdersDatabaseTest {
+    // Mengarahkan penyimpanan katalog ke folder sementara.
     @TempDir static Path storage;
     @DynamicPropertySource static void storage(DynamicPropertyRegistry registry) { registry.add("app.catalog.storage-root", () -> storage.toString()); }
     @Autowired DataSource source;
@@ -40,6 +41,7 @@ class CustomerOrdersDatabaseTest {
     long customer, other, vendorUser, vendor, category, item;
     String token;
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r -> { r.setRemoteAddr(token); return r; })).build();
@@ -63,12 +65,14 @@ class CustomerOrdersDatabaseTest {
         return mvc.perform(header ? req.header("X-Customer-Orders", "1") : req);
     }
 
+    // Hanya customer aktif yang bisa membaca.
     @Test void onlyActiveCustomersCanRead() throws Exception {
         mvc.perform(get("/api/orders")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/orders").session(session(vendorUser))).andExpect(status().isForbidden());
         jdbc.update("update pengguna set status_akun='Nonaktif' where user_id=?", customer);
         mvc.perform(get("/api/orders").session(session(customer))).andExpect(status().isForbidden());
     }
+    // Daftar hanya pesanan sendiri, lengkap dengan hitungan, filter, dan escrow.
     @Test void listShowsOnlyOwnOrdersWithCountsFilterAndEscrow() throws Exception {
         long running = order(customer, "berjalan"); order(customer, "selesai"); order(other, "berjalan");
         jdbc.update("insert into pembayaran(order_id,jenis,metode,jumlah,status) values (?,'deposit','transfer_bank',100,'terverifikasi')", running);
@@ -80,6 +84,7 @@ class CustomerOrdersDatabaseTest {
             .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].orderId").value(running)).andExpect(jsonPath("$.items[0].paid").value(100));
         mvc.perform(get("/api/orders").param("status", "bogus").session(session(customer))).andExpect(status().isBadRequest());
     }
+    // Detail hanya untuk pemilik; nomor vendor disembunyikan sebelum dikonfirmasi.
     @Test void detailIsOwnerOnlyAndHidesVendorPhoneUntilConfirmed() throws Exception {
         long waiting = order(customer, "menunggu_pembayaran"), running = order(customer, "berjalan");
         mvc.perform(get("/api/orders/" + running).session(session(other))).andExpect(status().isNotFound());
@@ -88,6 +93,7 @@ class CustomerOrdersDatabaseTest {
             .andExpect(jsonPath("$.items[0].name").value("Fixture speaker")).andExpect(jsonPath("$.items[0].quantity").value(2))
             .andExpect(jsonPath("$.handoverComplete").value(false));
     }
+    // Ulasan sekali saja setelah selesai, dan memperbarui rating vendor.
     @Test void reviewOnlyOnceAfterCompletionByOwnerAndUpdatesVendorRating() throws Exception {
         long running = order(customer, "berjalan"), done = order(customer, "selesai"), foreign = order(other, "selesai");
         String body = "{\"rating\":4,\"comment\":\" Bagus \"}";
@@ -101,6 +107,7 @@ class CustomerOrdersDatabaseTest {
         assertEquals(0, new java.math.BigDecimal("4.00").compareTo(jdbc.queryForObject("select rating from vendor where vendor_id=?", java.math.BigDecimal.class, vendor)));
     }
 
+    // Halaman berlebih dibawa ke halaman terakhir; batas tidak valid ditolak.
     @Test void paginationClampsToLastPageAndRejectsInvalidLimits() throws Exception {
         order(customer, "selesai"); order(customer, "dikonfirmasi"); order(other, "selesai");
         mvc.perform(get("/api/orders").param("size", "1").param("page", "999").session(session(customer)))
@@ -111,6 +118,7 @@ class CustomerOrdersDatabaseTest {
         mvc.perform(get("/api/orders").param("q", "a".repeat(121)).session(session(customer))).andExpect(status().isBadRequest());
     }
 
+    // Wildcard diperlakukan harfiah; bisa cari vendor atau kode pesanan.
     @Test void searchTreatsWildcardsLiterallyAndCanFindVendorOrOrderCode() throws Exception {
         long first = order(customer, "selesai"); order(customer, "menunggu_pembayaran");
         jdbc.update("update item set nama_barang='Speaker 100%_!' where item_id=?", item);
@@ -121,6 +129,7 @@ class CustomerOrdersDatabaseTest {
         mvc.perform(get("/api/orders").param("q", code).session(session(customer))).andExpect(jsonPath("$.total").value(1));
     }
 
+    // Kode pesanan asli bisa dipakai dengan perlindungan kepemilikan yang sama.
     @Test void actualOrderCodesResolveWithTheSameOwnershipProtection() throws Exception {
         long id = order(customer, "dikonfirmasi");
         String code = jdbc.queryForObject("select kode_pemesanan from pemesanan where order_id=?", String.class, id);
@@ -131,6 +140,7 @@ class CustomerOrdersDatabaseTest {
         mvc.perform(get("/api/orders/unknown-code").session(session(customer))).andExpect(status().isNotFound());
     }
 
+    // Foto pesanan lama tetap privat dan tersedia walau alat ditarik dari katalog.
     @Test void historicalPhotosArePrivateAndRemainAvailableAfterCatalogWithdrawal() throws Exception {
         long id = order(customer, "selesai");
         var bytes = new ByteArrayOutputStream(); ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
@@ -149,6 +159,7 @@ class CustomerOrdersDatabaseTest {
         } finally { photos.remove(locator); }
     }
 
+    // Ulasan ditolak untuk akun basi, nonaktif, atau bukan customer.
     @Test void reviewsRejectStaleAccountAndInactiveOrNonCustomerSessions() throws Exception {
         long id = order(customer, "selesai");
         mvc.perform(post("/api/orders/" + id + "/review").session(session(customer)).header("X-Customer-Orders", "1")

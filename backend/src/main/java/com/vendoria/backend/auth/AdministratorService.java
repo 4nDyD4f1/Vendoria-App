@@ -27,11 +27,13 @@ class AdministratorService {
 		this.repo = repo;
 	}
 
+	// Daftar semua administrator.
 	List<AdministratorResponse> daftar(Long aktorId) {
 		cek(aktorId);
 		return repo.findByRoleOrderByUserIdDesc("admin").stream().map(AdministratorResponse::from).toList();
 	}
 
+	// Menambah administrator baru; kata sandi wajib di sini.
 	AdministratorResponse tambah(Long aktorId, AdministratorRequest req) {
 		cek(aktorId);
 		if (req.password() == null) {
@@ -49,6 +51,7 @@ class AdministratorService {
 		}
 	}
 
+	// Mengubah data administrator.
 	AdministratorResponse ubah(Long aktorId, Long id, AdministratorRequest req) {
 		cek(aktorId);
 		Pengguna target = cariAdmin(id);
@@ -66,12 +69,14 @@ class AdministratorService {
 		} catch (DataIntegrityViolationException e) {
 			throw emailTerpakai();
 		}
+		// Kata sandi hanya diganti bila diisi.
 		if (req.password() != null) {
 			repo.updatePassword(id, encoder.encode(req.password()));
 		}
 		return AdministratorResponse.from(cariAdmin(id)); // baca ulang: updateAdmin lewat query native
 	}
 
+	// Menghapus administrator selain diri sendiri.
 	void hapus(Long aktorId, Long id) {
 		cek(aktorId);
 		cariAdmin(id);
@@ -86,6 +91,7 @@ class AdministratorService {
 		}
 	}
 
+	// Pemeriksaan izin: pelaku harus admin yang aktif.
 	private void cek(Long aktorId) {
 		Pengguna aktor = aktorId == null ? null : repo.findById(aktorId).orElse(null);
 		if (aktor == null) {
@@ -96,11 +102,13 @@ class AdministratorService {
 		}
 	}
 
+	// Target harus ada dan berperan admin.
 	private Pengguna cariAdmin(Long id) {
 		return repo.findById(id).filter(p -> "admin".equals(p.getRole()))
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Administrator tidak ditemukan"));
 	}
 
+	// Catatan kosong disimpan sebagai null.
 	private static String catatan(AdministratorRequest req) {
 		return req.catatan() == null || req.catatan().isBlank() ? null : req.catatan().trim();
 	}

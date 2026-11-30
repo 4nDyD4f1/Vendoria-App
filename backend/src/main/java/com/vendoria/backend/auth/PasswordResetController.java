@@ -14,6 +14,7 @@ import com.vendoria.backend.auth.AuthDtos.VerifyOtpRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
+// Endpoint alur lupa kata sandi; semuanya dibatasi per IP.
 @RestController
 @RequestMapping("/api/auth")
 class PasswordResetController {
@@ -26,6 +27,7 @@ class PasswordResetController {
 		this.throttle = throttle;
 	}
 
+	// Langkah 1: minta OTP. Pesan balasan sengaja netral soal terdaftar/tidaknya email.
 	@PostMapping("/forgot-password")
 	MessageResponse forgotPassword(@Valid @RequestBody ForgotRequest req, HttpServletRequest http) {
 		throttle.checkIp(http.getRemoteAddr());
@@ -33,12 +35,14 @@ class PasswordResetController {
 		return new MessageResponse("Jika email terdaftar, kode verifikasi sudah dikirim");
 	}
 
+	// Langkah 2: verifikasi OTP, dapat token reset.
 	@PostMapping("/verify-otp")
 	ResetTokenResponse verifyOtp(@Valid @RequestBody VerifyOtpRequest req, HttpServletRequest http) {
 		throttle.checkIp(http.getRemoteAddr());
 		return new ResetTokenResponse(service.verifyOtp(req.email(), req.otp()));
 	}
 
+	// Langkah 3: pakai token untuk menyetel kata sandi baru.
 	@PostMapping("/reset-password")
 	MessageResponse resetPassword(@Valid @RequestBody ResetRequest req, HttpServletRequest http) {
 		throttle.checkIp(http.getRemoteAddr());

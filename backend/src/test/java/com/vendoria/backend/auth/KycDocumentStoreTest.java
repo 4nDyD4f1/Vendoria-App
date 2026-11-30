@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+// Test penyimpanan dokumen KYC terenkripsi.
 class KycDocumentStoreTest {
 	@TempDir Path root;
 	private final InMemoryBlobStore blobs = new InMemoryBlobStore();
@@ -23,6 +24,7 @@ class KycDocumentStoreTest {
 		return new MockMultipartFile(field, "fixture.png", "image/png", bytes.toByteArray());
 	}
 
+	// Disimpan terenkripsi dan tetap terbaca setelah store dibuat ulang.
 	@Test
 	void storesEncryptedIdentityAndImagesAndCanReadAfterRestart() throws Exception {
 		var store = new KycDocumentStore(blobs, root.toString());
@@ -40,6 +42,7 @@ class KycDocumentStoreTest {
 		assertTrue(blobs.blobs.isEmpty());
 	}
 
+	// Menolak berkas samaran, jenis dokumen asing, dan path traversal.
 	@Test
 	void rejectsDisguisedFilesUnknownDocumentKindsAndPathTraversal() throws Exception {
 		var store = new KycDocumentStore(blobs, root.toString());
@@ -51,6 +54,7 @@ class KycDocumentStoreTest {
 		assertTrue(blobs.blobs.isEmpty());
 	}
 
+	// Ciphertext yang diubah membuat pembacaan gagal.
 	@Test
 	void tamperedCiphertextFailsClosed() throws Exception {
 		var store = new KycDocumentStore(blobs, root.toString());

@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/admin/catalog; all fixture rows roll back. */
+// Test integrasi database untuk katalog admin.
 @SpringBootTest
 @Transactional
 class AdminCatalogDatabaseTest {
@@ -29,6 +30,7 @@ class AdminCatalogDatabaseTest {
 	private MockMvc mvc;
 	private long vendorUser, admin, item;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -63,6 +65,7 @@ class AdminCatalogDatabaseTest {
 		return mvc.perform(header ? request.header("X-Admin-Catalog", "1") : request);
 	}
 
+	// Daftar hanya untuk admin.
 	@Test
 	void listIsAdminOnly() throws Exception {
 		mvc.perform(get("/api/admin/catalog")).andExpect(status().isUnauthorized());
@@ -75,6 +78,7 @@ class AdminCatalogDatabaseTest {
 				.andExpect(jsonPath("$[?(@.id=='" + item + "')].status").value("aktif"));
 	}
 
+	// Hanya status yang bisa diubah, oleh admin, dengan header yang benar.
 	@Test
 	void onlyStatusChangesAndOnlyByAdminWithHeader() throws Exception {
 		change(item, admin, false, "{\"status\":\"nonaktif\"}").andExpect(status().isForbidden());
@@ -87,6 +91,7 @@ class AdminCatalogDatabaseTest {
 		assertEquals("Tenda Uji", jdbc.queryForObject("select nama_barang from item where item_id=?", String.class, item));
 	}
 
+	// Admin tidak bisa menambah atau menghapus alat.
 	@Test
 	void adminCannotAddOrDeleteItems() throws Exception {
 		mvc.perform(post("/api/admin/catalog").session(session(admin)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isMethodNotAllowed());

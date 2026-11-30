@@ -22,6 +22,7 @@ import com.vendoria.backend.auth.AuthDtos.LoginRequest;
 import com.vendoria.backend.auth.AuthDtos.RegisterRequest;
 
 // Unit test murni (repository di-mock): tidak menulis ke db_vendoria, jadi tidak menghabiskan nomor user_id.
+// Unit test pendaftaran dan login.
 class AuthServiceTest {
 
 	private final PenggunaRepository repo = mock(PenggunaRepository.class);
@@ -31,6 +32,7 @@ class AuthServiceTest {
 		return new RegisterRequest("customer", "  Budi  ", "  Budi@Mail.COM ", "08123456789", "rahasia123");
 	}
 
+	// Daftar menyimpan hash BCrypt dan email huruf kecil.
 	@Test
 	void registerMenyimpanHashBcryptDanEmailHurufKecil() {
 		when(repo.findByEmail("budi@mail.com")).thenReturn(Optional.empty());
@@ -48,6 +50,7 @@ class AuthServiceTest {
 		assertEquals("belum_diverifikasi", res.statusVerifikasi());
 	}
 
+	// Email terpakai ditolak 409 tanpa menyimpan.
 	@Test
 	void registerEmailSudahAdaDitolak409TanpaMenyimpan() {
 		when(repo.findByEmail("budi@mail.com")).thenReturn(Optional.of(mock(Pengguna.class)));
@@ -58,6 +61,7 @@ class AuthServiceTest {
 		verify(repo, never()).saveAndFlush(any());
 	}
 
+	// Login benar, salah, dan email tak dikenal.
 	@Test
 	void loginBenarSalahDanEmailTakDikenal() {
 		Pengguna p = new Pengguna("Budi", "budi@mail.com", "0812", new BCryptPasswordEncoder().encode("rahasia123"), "customer");

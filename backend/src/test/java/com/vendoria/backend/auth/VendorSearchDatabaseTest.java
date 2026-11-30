@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** PostgreSQL fixtures are rolled back; no changes to existing business data. */
+// Test integrasi database untuk pencarian vendor.
 @SpringBootTest
 @Transactional
 class VendorSearchDatabaseTest {
@@ -28,6 +29,7 @@ class VendorSearchDatabaseTest {
     private long owner, other, customer, noBusiness, vendor, otherVendor, category, item, order, claim, payout;
     private String code;
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach
     void setup() {
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
@@ -74,6 +76,7 @@ class VendorSearchDatabaseTest {
     }
     private VendorSearchDtos.Listing search(String q, String kind) { return service.list(owner, q, kind, 1, 100); }
 
+    // Butuh sesi vendor aktif.
     @Test void endpointRequiresActiveVendorSession() throws Exception {
         mvc.perform(get("/api/vendor/search")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/vendor/search").session(session(owner - 1))).andExpect(status().isUnauthorized());
@@ -84,6 +87,7 @@ class VendorSearchDatabaseTest {
         mvc.perform(get("/api/vendor/search").session(session(owner))).andExpect(status().isForbidden());
     }
 
+    // Hanya data sendiri dari lima sumber, tanpa kolom sensitif.
     @Test void returnsOnlyOwnFiveSourcesAndCanonicalLinksWithoutSensitiveFields() throws Exception {
         var result = search("", "all");
         assertEquals(5, result.total());
@@ -98,6 +102,7 @@ class VendorSearchDatabaseTest {
         assertFalse(result.toString().contains("998877665544"));
     }
 
+    // Mencari nama, alat, deskripsi, kode pesanan, klaim, dan pencairan.
     @Test void searchesNamesEquipmentDescriptionsOrderCodesClaimsAndPayouts() {
         assertEquals(1, search("KANOPI", "catalog").total());
         assertEquals(4, search("melati", "all").total());
@@ -110,6 +115,7 @@ class VendorSearchDatabaseTest {
         assertEquals(1, search("PCR-" + payout, "all").total());
     }
 
+    // Wildcard dan potongan SQL diperlakukan sebagai teks biasa.
     @Test void wildcardCharactersAndSqlAreLiteralSearchText() {
         item(vendor, "Tenda 100XXaman", "Bukan kecocokan simbol");
         assertEquals(1, search("100%_aman!", "catalog").total());
@@ -117,6 +123,7 @@ class VendorSearchDatabaseTest {
         assertEquals(1, search("  kanopi  ", "catalog").total());
     }
 
+    // Paginasi mencakup semua baris database.
     @Test void paginatesAllDatabaseRowsIncludingRecordsBeyondOldCacheLimits() {
         jdbc.update("""
             insert into item(vendor_id,kategori_id,nama_barang,harga_sewa_per_hari,stok_total,kondisi_barang,minimal_dp,status)
@@ -133,6 +140,7 @@ class VendorSearchDatabaseTest {
         assertEquals(52, last.page()); assertEquals(1, last.items().size());
     }
 
+    // Pesanan yang tak bisa serah terima dikecualikan.
     @Test void excludesOrdersThatCannotHaveAHandover() {
         order(vendor, "WAIT-" + code, "menunggu_konfirmasi");
         order(vendor, "CANCEL-" + code, "dibatalkan");
@@ -140,12 +148,14 @@ class VendorSearchDatabaseTest {
         assertEquals(1, search("", "handovers").total());
     }
 
+    // Tanpa profil bisnis hasilnya kosong, tidak membuat profil.
     @Test void missingBusinessIsEmptyWithoutCreatingOne() throws Exception {
         mvc.perform(get("/api/vendor/search").session(session(noBusiness))).andExpect(status().isOk())
             .andExpect(jsonPath("$.vendor").isEmpty()).andExpect(jsonPath("$.total").value(0)).andExpect(jsonPath("$.items").isEmpty());
         assertEquals(0, jdbc.queryForObject("select count(*) from vendor where user_id=?", Integer.class, noBusiness));
     }
 
+    // Menolak pencarian dan paginasi tidak valid.
     @Test void rejectsInvalidSearchAndPagination() throws Exception {
         for (String query : new String[]{"kind=unknown", "page=0", "page=1000001", "size=0", "size=101", "page=no"}) {
             mvc.perform(get("/api/vendor/search?" + query).session(session(owner))).andExpect(status().isBadRequest());

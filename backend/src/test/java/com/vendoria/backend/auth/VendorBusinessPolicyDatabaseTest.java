@@ -23,10 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Actual PostgreSQL + KYC documents. Fixture rows roll back and private files are isolated. */
+// Test aturan kesiapan dan aktivasi vendor.
 @SpringBootTest
 @Transactional
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class VendorBusinessPolicyDatabaseTest {
+    // Pengaturan properti khusus test.
     @TempDir static Path storage;
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { registry.add("app.kyc.storage-root", () -> storage.toString()); }
     @Autowired DataSource source;
@@ -38,6 +40,7 @@ class VendorBusinessPolicyDatabaseTest {
     static final String PROFILE = """
         {"nama_vendor":"Usaha Sewa","kota":"Bogor","alamat":"Alamat operasional","deskripsi":"Penyewaan perlengkapan acara"}
         """;
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r -> { r.setRemoteAddr(token); return r; })).build();
@@ -69,6 +72,7 @@ class VendorBusinessPolicyDatabaseTest {
             .content("{\"status\":\"" + status + "\",\"catatan_admin\":\"Catatan pemeriksaan fixture\"}")).andExpect(status().isOk());
     }
 
+    // Cek kesiapan butuh vendor aktif dan tidak membuat profil bisnis.
     @Test void readinessRequiresAnActiveVendorAndDoesNotCreateABusiness() throws Exception {
         mvc.perform(get("/api/vendor/readiness")).andExpect(status().isUnauthorized());
         for (long id : new long[] { admin, customer }) mvc.perform(get("/api/vendor/readiness").session(session(id))).andExpect(status().isForbidden());
@@ -80,6 +84,7 @@ class VendorBusinessPolicyDatabaseTest {
         assertEquals(0, jdbc.queryForObject("select count(*) from vendor where user_id=?", Integer.class, vendorUser));
     }
 
+    // Profil lengkap tanpa KYC tidak pernah aktif, termasuk lewat API.
     @Test void fullProfileWithoutVerifiedKycNeverActivatesAndCannotBypassViaApi() throws Exception {
         save(PROFILE.replace("}", ",\"status_aktif\":true,\"status_verifikasi\":\"terverifikasi\"}"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.business.status_aktif").value(false));
@@ -106,6 +111,7 @@ class VendorBusinessPolicyDatabaseTest {
             .andExpect(status().isForbidden());
     }
 
+    // Profil lengkap setelah KYC mengaktifkan; menghapus satu kolom menonaktifkan.
     @Test void savingCompleteProfileAfterKycActivatesAndRemovingAFieldDeactivates() throws Exception {
         jdbc.update("update pengguna set status_verifikasi='terverifikasi' where user_id=?", vendorUser);
         save(PROFILE).andExpect(status().isOk()).andExpect(jsonPath("$.business.status_aktif").value(true));
@@ -117,6 +123,7 @@ class VendorBusinessPolicyDatabaseTest {
         }
     }
 
+    // KYC disetujui setelah profil lengkap membuat alat tampil di katalog.
     @Test void approvalAfterProfileActivatesAndMakesExistingItemsVisibleInCatalog() throws Exception {
         save(PROFILE).andExpect(status().isOk()); assertFalse(active());
         long category = jdbc.queryForObject("insert into kategori(nama_kategori) values (?) returning kategori_id", Long.class, token);
@@ -129,6 +136,7 @@ class VendorBusinessPolicyDatabaseTest {
         mvc.perform(get("/api/vendor/readiness").session(session(vendorUser))).andExpect(jsonPath("$.ready").value(true));
     }
 
+    // KYC disetujui dengan profil belum lengkap tetap diblokir.
     @Test void approvalWithPartialProfileStillBlocksUntilTheProfileIsComplete() throws Exception {
         save("{\"nama_vendor\":\"Usaha Sewa\"}").andExpect(status().isOk());
         decide(submit(), "terverifikasi"); assertFalse(active()); protectedLists(403);
@@ -137,6 +145,7 @@ class VendorBusinessPolicyDatabaseTest {
         save(PROFILE).andExpect(jsonPath("$.business.status_aktif").value(true)); protectedLists(200);
     }
 
+    // KYC ditolak/diajukan ulang tetap nonaktif sampai disetujui.
     @Test void rejectedAndResubmittedKycRemainsInactiveUntilApproved() throws Exception {
         save(PROFILE).andExpect(status().isOk());
         decide(submit(), "ditolak"); assertFalse(active()); protectedLists(403);
@@ -144,6 +153,7 @@ class VendorBusinessPolicyDatabaseTest {
         decide(next, "terverifikasi"); assertTrue(active()); protectedLists(200);
     }
 
+    // Admin tidak bisa memaksa aktivasi otomatis.
     @Test void administratorCannotMutateAccountOrOverrideAutomaticActivation() throws Exception {
         save(PROFILE).andExpect(status().isOk());
         String body = """

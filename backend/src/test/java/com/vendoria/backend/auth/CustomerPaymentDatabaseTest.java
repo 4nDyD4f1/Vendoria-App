@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL fixture data (rolled back); Midtrans is mocked. */
+// Test integrasi database untuk pembayaran dengan Midtrans tiruan.
 @SpringBootTest
 @Transactional
 class CustomerPaymentDatabaseTest {
@@ -31,6 +32,7 @@ class CustomerPaymentDatabaseTest {
     long customer, other, vendorUser, vendor, orderA, orderB;
     String token;
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r -> { r.setRemoteAddr(token); return r; })).build();
@@ -60,6 +62,7 @@ class CustomerPaymentDatabaseTest {
     }
     String orderStatus(long id) { return jdbc.queryForObject("select status_pesanan from pemesanan where order_id=?", String.class, id); }
 
+    // Ringkasan menjumlahkan deposit dan menyembunyikan milik customer lain.
     @Test void summarySumsDepositsAndHidesOtherCustomers() throws Exception {
         mvc.perform(get("/api/customer/payments")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/customer/payments").session(session(vendorUser))).andExpect(status().isForbidden());
@@ -68,6 +71,7 @@ class CustomerPaymentDatabaseTest {
         mvc.perform(get("/api/customer/payments").session(session(other)).queryParam("orders", String.valueOf(orderA))).andExpect(status().isNotFound());
     }
 
+    // Bayar butuh header dan kepemilikan.
     @Test void payRequiresHeaderAndOwnership() throws Exception {
         mvc.perform(post("/api/customer/payments").session(session(customer)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
         mvc.perform(post("/api/customer/payments").session(session(other)).header("X-Payment-Request", "1").contentType(MediaType.APPLICATION_JSON)
@@ -75,6 +79,7 @@ class CustomerPaymentDatabaseTest {
         assertEquals(0, jdbc.queryForObject("select count(*) from pembayaran where order_id=?", Integer.class, orderA));
     }
 
+    // Lunas di Midtrans memproses pesanan sekali dan mengirim gross amount.
     @Test void paidInMidtransConfirmsOrdersOnceAndSendsGrossAmount() throws Exception {
         String ref = pay(customer, orderA + "," + orderB);
         verify(midtrans).createTransaction(argThat(body -> ((Map<?, ?>) body.get("transaction_details")).get("gross_amount").equals(1500L)
@@ -96,6 +101,7 @@ class CustomerPaymentDatabaseTest {
             .content("{\"orderIds\":[" + orderA + "]}")).andExpect(status().isConflict());
     }
 
+    // Nominal tak cocok atau referensi orang lain tidak mengonfirmasi.
     @Test void mismatchedAmountOrOtherUsersReferenceDoesNotConfirm() throws Exception {
         String ref = pay(customer, String.valueOf(orderA));
         midtransSays(ref, "settlement", "1.00");
@@ -105,6 +111,7 @@ class CustomerPaymentDatabaseTest {
         mvc.perform(get("/api/customer/payments/confirmation").session(session(customer)).queryParam("ref", "x%")).andExpect(status().isBadRequest());
     }
 
+    // Pembayaran kedaluwarsa menjadi gagal dan bisa dicoba lagi.
     @Test void expiredPaymentFailsAndCanBeRetried() throws Exception {
         String ref = pay(customer, String.valueOf(orderA));
         midtransSays(ref, "expire", "1000.00");
@@ -113,6 +120,7 @@ class CustomerPaymentDatabaseTest {
         assertNotEquals(ref, pay(customer, String.valueOf(orderA)));
     }
 
+    // Pembayar sandbox hanya melunasi VA BCA pending; Snap dibatasi ke metode itu.
     @Autowired MidtransSandboxPayer payer;
 
     @Test void sandboxPayerPaysOnlyPendingBcaVaAndSnapIsLimitedToIt() throws Exception {
@@ -130,6 +138,7 @@ class CustomerPaymentDatabaseTest {
         verify(midtrans).simulateBcaVaPayment("7282200000001", "1000.00");
     }
 
+    // Di luar sandbox, pembayar otomatis dan Snap tidak diubah.
     @Test void payerAndSnapAreUntouchedOutsideSandbox() throws Exception {
         pay(customer, String.valueOf(orderA)); // autoConfirm() = false (mock)
         verify(midtrans).createTransaction(argThat(body -> !body.containsKey("enabled_payments")));
@@ -137,6 +146,7 @@ class CustomerPaymentDatabaseTest {
         verify(midtrans, never()).status(any());
     }
 
+    // Webhook bisa mengonfirmasi tanpa login.
     @Test void webhookConfirmsWithoutLogin() throws Exception {
         String ref = pay(customer, String.valueOf(orderA));
         midtransSays(ref, "settlement", "1000.00");
@@ -145,6 +155,7 @@ class CustomerPaymentDatabaseTest {
         mvc.perform(post("/api/payments/midtrans/notify").contentType(MediaType.APPLICATION_JSON).content("{\"order_id\":\"bukan-ref\"}")).andExpect(status().isOk());
     }
 
+    // Customer belum terverifikasi tidak bisa memulai pembayaran.
     @Test void unverifiedCustomersCannotStartGatewayPaymentEvenForExistingOrders() throws Exception {
         for (String verification : List.of("belum_diverifikasi", "menunggu", "ditolak")) {
             jdbc.update("update pengguna set status_verifikasi=? where user_id=?", verification, customer);

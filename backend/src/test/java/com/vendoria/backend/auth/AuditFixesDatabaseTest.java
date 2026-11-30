@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Regresi temuan audit 2026-11-28 nomor 1-5. Semua fixture di-rollback. */
+// Test regresi untuk temuan audit.
 @SpringBootTest
 @Transactional
 class AuditFixesDatabaseTest {
@@ -40,6 +41,7 @@ class AuditFixesDatabaseTest {
     private String token, email;
     private static final String PASSWORD = "rahasia-lama-123";
 
+    // Menyiapkan data uji sebelum tiap test.
     @BeforeEach void setup() {
         jdbc = new JdbcTemplate(source); token = UUID.randomUUID().toString();
         mvc = MockMvcBuilders.webAppContextSetup(context).defaultRequest(get("/").with(r -> { r.setRemoteAddr(token); return r; })).build();
@@ -70,6 +72,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 1
+    // Hanya pesanan yang lunas penuh yang bisa dicairkan.
     @Test void onlyFullyPaidOrdersCanBePaidOutToTheVendor() throws Exception {
         pay(order("selesai", "1 day"), "deposit", 100000, "terverifikasi", "D1-" + token);
         mvc.perform(get("/api/vendor/payouts").session(session(vendorUser))).andExpect(status().isOk())
@@ -80,6 +83,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 2
+    // Ganti sandi mengeluarkan sesi yang dibuat dengan sandi lama.
     @Test void changingThePasswordSignsOutSessionsMadeWithTheOldOne() throws Exception {
         var stolen = login(PASSWORD);
         mvc.perform(get("/api/auth/me").session(stolen)).andExpect(status().isOk());
@@ -89,6 +93,7 @@ class AuditFixesDatabaseTest {
         assertTrue(stolen.isInvalid());
     }
 
+    // Mengganti sandi sendiri mempertahankan sesi ini, mengakhiri yang lain.
     @Test void ownPasswordChangeKeepsTheCurrentSessionButEndsTheOthers() throws Exception {
         var here = login(PASSWORD);
         var elsewhere = login(PASSWORD);
@@ -101,6 +106,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 3
+    // Menautkan Google menonaktifkan sandi yang kepemilikannya tak terbukti.
     @Test void linkingGoogleRetiresThePasswordNobodyProvedTheyOwned() throws Exception {
         var squatter = login(PASSWORD);
         google.findOrCreate("sub-" + token, email, true, "Pemilik Asli");
@@ -112,6 +118,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 4
+    // Pesanan tak dibayar kedaluwarsa; yang sudah dibayar atau masih baru bertahan.
     @Test void unpaidOrdersExpireButPaidOrRecentOnesSurvive() {
         long stale = order("menunggu_pembayaran", "25 hours");
         long recent = order("menunggu_pembayaran", "1 hour");
@@ -128,6 +135,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 8
+    // Pembayaran tertunda direkonsiliasi tanpa menunggu webhook.
     @Test void pendingPaymentsAreReconciledWithoutWaitingForTheWebhook() {
         long paid = order("menunggu_pembayaran", "3 hours"), abandoned = order("menunggu_pembayaran", "3 hours"),
             fresh = order("menunggu_pembayaran", "3 hours"), unreachable = order("menunggu_pembayaran", "3 hours");
@@ -151,6 +159,7 @@ class AuditFixesDatabaseTest {
     private String paymentStatus(long order) { return jdbc.queryForObject("select status from pembayaran where order_id=?", String.class, order); }
 
     // 10
+    // Stok dihitung dari pemakaian puncak harian, bukan jumlah semua pesanan yang beririsan.
     @Test void stockCountsPeakUsageNotEveryOverlappingBooking() throws Exception {
         var today = java.time.LocalDate.now();
         for (int offset : new int[] {10, 14}) { // dua pesanan 1 unit yang tidak saling bentrok
@@ -169,6 +178,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 11 & 12
+    // Admin melihat semua uang yang ditahan dan refund yang belum diselesaikan.
     @Test void adminSeesAllMoneyHeldAndReturnsStillOutstanding() throws Exception {
         long admin = customer + 2;
         jdbc.update("insert into pengguna(user_id,nama,email,password_hash,role) overriding system value values (?,'Audit Admin',?,'fixture','admin')", admin, "a-" + email);
@@ -193,6 +203,7 @@ class AuditFixesDatabaseTest {
     }
 
     // Vendor diam 24 jam setelah deposit dibayar
+    // Pesanan yang tak dikonfirmasi vendor dibatalkan dan deposit dikembalikan.
     @Test void ordersTheVendorNeverConfirmsAreCancelledAndTheDepositReturns() {
         long silent = order("menunggu_konfirmasi", "30 hours"), justPaid = order("menunggu_konfirmasi", "30 hours"),
             confirmed = order("dikonfirmasi", "30 hours");
@@ -214,6 +225,7 @@ class AuditFixesDatabaseTest {
     }
 
     // Harga sewa harus lebih dari 0
+    // Harga sewa harus di atas nol.
     @Test void rentalPricesMustBeAboveZero() throws Exception {
         var data = new org.springframework.mock.web.MockMultipartFile("data", "d.json", "application/json",
             ("{\"name\":\"Gratis\",\"category\":\"Audit " + token + "\",\"price\":0,\"deposit\":1000,\"stock\":1,\"status\":\"aktif\"}").getBytes());
@@ -226,6 +238,7 @@ class AuditFixesDatabaseTest {
     }
 
     // Deposit paling banyak 60% dari biaya sewa pesanan
+    // Deposit dibatasi 60% dari biaya sewa.
     @Test void theDepositIsCappedAtSixtyPercentOfTheRent() throws Exception {
         jdbc.update("update item set minimal_dp=500000 where item_id=?", item); // sewa 100.000/hari
         jdbc.update("insert into keranjang(user_id,item_id,jumlah) values (?,?,1)", customer, item);
@@ -238,6 +251,7 @@ class AuditFixesDatabaseTest {
     }
 
     // 5
+    // Deposit jaminan harus lebih dari nol.
     @Test void rentalsNeedADepositGreaterThanZero() throws Exception {
         jdbc.update("update item set minimal_dp=0 where item_id=?", item);
         jdbc.update("insert into keranjang(user_id,item_id,jumlah) values (?,?,1)", customer, item);

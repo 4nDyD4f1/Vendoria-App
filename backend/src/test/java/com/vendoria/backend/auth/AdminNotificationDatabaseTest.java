@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/admin/notifications; all fixture rows roll back. */
+// Test integrasi database untuk notifikasi admin.
 @SpringBootTest
 @Transactional
 class AdminNotificationDatabaseTest {
@@ -30,6 +31,7 @@ class AdminNotificationDatabaseTest {
 	private long vendorUser, customer, admin, otherAdmin, kyc, claim, payout;
 	private String kycKey, claimKey, payoutKey;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -73,6 +75,7 @@ class AdminNotificationDatabaseTest {
 
 	private String id(String key) { return "$[?(@.id=='" + key + "')]"; }
 
+	// Khusus admin dan menampilkan antrean yang menunggu.
 	@Test
 	void listIsAdminOnlyAndShowsPendingQueues() throws Exception {
 		mvc.perform(get("/api/admin/notifications")).andExpect(status().isUnauthorized());
@@ -85,12 +88,14 @@ class AdminNotificationDatabaseTest {
 				.andExpect(jsonPath(id(payoutKey) + ".read").value(false));
 	}
 
+	// Notifikasi hilang setelah antreannya diputuskan.
 	@Test
 	void notificationDisappearsWhenQueueIsDecided() throws Exception {
 		jdbc.update("update klaim set status='ditolak' where klaim_id=?", claim);
 		list(admin).andExpect(jsonPath(id(claimKey)).isEmpty()).andExpect(jsonPath(id(kycKey)).isNotEmpty());
 	}
 
+	// Status baca dan sembunyi diingat per admin.
 	@Test
 	void readAndDismissAreRememberedPerAdmin() throws Exception {
 		send("read", admin, false, "{\"ids\":[\"" + kycKey + "\"]}").andExpect(status().isForbidden());

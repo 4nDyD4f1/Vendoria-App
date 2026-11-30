@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /** Real PostgreSQL tests for /api/vendor/claims; all fixture rows roll back. */
+// Test integrasi database untuk klaim vendor.
 @SpringBootTest
 @Transactional
 class VendorClaimDatabaseTest {
@@ -29,6 +30,7 @@ class VendorClaimDatabaseTest {
 	private MockMvc mvc;
 	private long vendorUser, otherVendorUser, customer, claim;
 
+	// Menyiapkan data uji sebelum tiap test.
 	@BeforeEach
 	void setup() {
 		jdbc = new JdbcTemplate(dataSource);
@@ -67,6 +69,7 @@ class VendorClaimDatabaseTest {
 	private static String from(String status) { return "{\"from\":\"" + status + "\"}"; }
 	private String dbStatus() { return jdbc.queryForObject("select status from klaim where klaim_id=?", String.class, claim); }
 
+	// Vendor hanya melihat klaim miliknya.
 	@Test
 	void listShowsOnlyOwnClaimsToVendors() throws Exception {
 		mvc.perform(get("/api/vendor/claims")).andExpect(status().isUnauthorized());
@@ -81,6 +84,7 @@ class VendorClaimDatabaseTest {
 		mvc.perform(get("/api/vendor/claims").session(session(otherVendorUser))).andExpect(jsonPath("$[?(@.id=='KLM-" + claim + "')]").isEmpty());
 	}
 
+	// Status hanya maju dan tak pernah melompati keputusan admin.
 	@Test
 	void statusOnlyMovesForwardAndNeverPastAdminDecision() throws Exception {
 		process(vendorUser, claim, false, from("diajukan")).andExpect(status().isForbidden());
