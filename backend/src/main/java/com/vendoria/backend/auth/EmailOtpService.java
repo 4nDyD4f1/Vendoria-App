@@ -24,7 +24,7 @@ import jakarta.servlet.http.HttpSession;
 /** OTP keamanan terikat sesi, akun, email, versi password, dan tujuan. Terpisah dari reset password. */
 @Service
 class EmailOtpService {
-	// Masa berlaku OTP 10 menit; jeda kirim ulang 1 menit; maksimum 5 kali salah.
+	// Masa berlaku OTP 10 menit; jeda kirim ulang OTP login 1 menit; maksimum 5 kali salah.
 	static final long TTL_MS = 600_000;
 	static final long COOLDOWN_MS = 60_000;
 	static final long HOUR_MS = 3_600_000;
@@ -72,7 +72,7 @@ class EmailOtpService {
 		return response(current(session));
 	}
 
-	// Kirim ulang kode untuk tantangan yang sama; jeda dan kuota tetap berlaku.
+	// Kirim ulang kode untuk tantangan yang sama; jeda dan kuota hanya berlaku untuk OTP login.
 	OtpResponse resend(HttpSession session) {
 		if (session == null) throw invalid();
 		synchronized (session) {
@@ -103,11 +103,13 @@ class EmailOtpService {
 
 	private OtpResponse send(HttpSession session, Challenge challenge) {
 		long time = now.getAsLong();
+		// Jeda dan kuota hanya untuk OTP login (belum masuk); aksi di halaman Keamanan tidak dibatasi.
+		boolean limited = challenge.purpose == Purpose.LOGIN;
 		// Masih dalam jeda kirim ulang -> 429.
 		if (challenge.resendAfter > time) throw new TooManyRequestsException(seconds(challenge.resendAfter - time));
 		// Memesan slot kirim secara atomik: maksimum 1 per menit dan 5 per jam per akun.
 		Sends[] previous = { null };
-		Sends booked = sends.compute(challenge.userId, (id, old) -> {
+		Sends booked = !limited ? null : sends.compute(challenge.userId, (id, old) -> {
 			previous[0] = old;
 			if (old != null && time - old.lastSent < COOLDOWN_MS)
 				// Terlalu cepat sejak kiriman terakhir.
@@ -130,7 +132,7 @@ class EmailOtpService {
 		// Simpan tantangan berisi hash kode baru setelah email benar-benar terkirim.
 		Challenge sent = new Challenge(challenge.id, challenge.userId, challenge.email, challenge.fingerprint,
 				challenge.purpose, digest(challenge.id + ":" + code), challenge.expiresAt,
-				time + COOLDOWN_MS, challenge.attempts, challenge.newPasswordHash);
+				limited ? time + COOLDOWN_MS : time, challenge.attempts, challenge.newPasswordHash);
 		session.setAttribute(KEY, sent);
 		// Bersihkan catatan kirim yang sudah lewat 1 jam bila peta membesar.
 		if (sends.size() > 10_000) sends.values().removeIf(value -> time - value.windowStart >= HOUR_MS);

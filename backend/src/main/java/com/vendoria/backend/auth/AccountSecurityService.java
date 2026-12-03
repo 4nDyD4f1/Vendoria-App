@@ -18,13 +18,11 @@ import jakarta.servlet.http.HttpSession;
 class AccountSecurityService {
 	private final PenggunaRepository repo;
 	private final EmailOtpService otps;
-	private final AuthThrottle throttle;
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-	AccountSecurityService(PenggunaRepository repo, EmailOtpService otps, AuthThrottle throttle) {
+	AccountSecurityService(PenggunaRepository repo, EmailOtpService otps) {
 		this.repo = repo;
 		this.otps = otps;
-		this.throttle = throttle;
 	}
 
 	// Status keamanan akun yang sedang login.
@@ -38,15 +36,11 @@ class AccountSecurityService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Konfirmasi password tidak sama");
 		if (req.password().getBytes(StandardCharsets.UTF_8).length > 72)
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password maksimal 72 byte");
-		// Sudah punya kata sandi: wajib membuktikan kata sandi lama, dengan pembatas percobaan.
+		// Sudah punya kata sandi: wajib membuktikan kata sandi lama (sengaja tanpa pembatas percobaan).
 		if (Boolean.TRUE.equals(user.getPasswordDibuat())) {
-			throttle.checkAccount(user.getEmail());
-			if (req.currentPassword() == null || !encoder.matches(req.currentPassword(), user.getPasswordHash())) {
-				throttle.recordFailure(user.getEmail());
+			if (req.currentPassword() == null || !encoder.matches(req.currentPassword(), user.getPasswordHash()))
 				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password saat ini salah");
-			}
 			changePassword(session, user, encoder.encode(req.password()));
-			throttle.recordSuccess(user.getEmail());
 			return SecurityResponse.from(current(user.getUserId()));
 		}
 		// Akun Google baru/tidak diketahui: bukti kepemilikan email sebelum menetapkan password.

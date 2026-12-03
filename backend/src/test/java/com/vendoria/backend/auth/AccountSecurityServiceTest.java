@@ -20,7 +20,7 @@ class AccountSecurityServiceTest {
 	private final ResendMailer mailer = mock(ResendMailer.class);
 	private final AtomicLong now = new AtomicLong(1_000_000);
 	private final EmailOtpService otps = new EmailOtpService(mailer, now::get);
-	private final AccountSecurityService service = new AccountSecurityService(repo, otps, new AuthThrottle(now::get));
+	private final AccountSecurityService service = new AccountSecurityService(repo, otps);
 	private final Pengguna user = mock(Pengguna.class);
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
@@ -131,6 +131,34 @@ class AccountSecurityServiceTest {
 		String currentHash = user.getPasswordHash();
 		verify(repo).changeOwnPassword(eq(7L), eq(currentHash), hash.capture());
 		assertTrue(encoder.matches("NewPassword123", hash.getValue()));
+	}
+
+	// Salah kata sandi lama berulang kali tidak menahan pemilik sesi.
+	@Test
+	void wrongCurrentPasswordIsNeverThrottled() {
+		var session = authenticated();
+		for (int i = 0; i < 10; i++)
+			assertThrows(ResponseStatusException.class, () -> service.password(session, new PasswordRequest("wrong", "NewPassword123", "NewPassword123")));
+		when(repo.changeOwnPassword(any(), any(), any())).thenReturn(1);
+		assertDoesNotThrow(() -> service.password(session, new PasswordRequest("OldPassword123", "NewPassword123", "NewPassword123")));
+	}
+
+	// Batas per IP dilewati bagi yang sudah login, tetapi tetap berlaku bagi verifikasi OTP login.
+	@Test
+	void ipLimitOnlyAppliesBeforeLogin() {
+		var controller = new AccountSecurityController(service, otps, new AuthThrottle(now::get));
+		var signedIn = new MockHttpServletRequest();
+		signedIn.setSession(authenticated());
+		for (int i = 0; i <= AuthThrottle.IP_MAX; i++) {
+			controller.configure(new TwoFactorRequest(true), signedIn);
+			controller.resend(signedIn);
+			assertThrows(ResponseStatusException.class, () -> controller.verify(new OtpRequest("abcdef"), signedIn));
+			controller.configure(new TwoFactorRequest(true), signedIn);
+		}
+		var anonymous = new MockHttpServletRequest();
+		for (int i = 0; i < AuthThrottle.IP_MAX; i++)
+			assertThrows(ResponseStatusException.class, () -> controller.verify(new OtpRequest("000000"), anonymous));
+		assertThrows(com.vendoria.backend.TooManyRequestsException.class, () -> controller.verify(new OtpRequest("000000"), anonymous));
 	}
 
 	// Membuat sandi pada akun Google atau akun lama butuh bukti kepemilikan email.

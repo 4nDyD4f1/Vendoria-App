@@ -23,17 +23,15 @@ class AccountSecurityController {
 	@GetMapping("/api/account/security")
 	SecurityResponse get(HttpServletRequest request) { return service.get(request.getSession(false)); }
 
-	// PUT ganti/buat kata sandi; dibatasi per IP.
+	// PUT ganti/buat kata sandi.
 	@PutMapping("/api/account/security/password")
 	Object password(@Valid @RequestBody PasswordRequest body, HttpServletRequest request) {
-		throttle.checkIp(request.getRemoteAddr());
 		return service.password(request.getSession(false), body);
 	}
 
 	// POST minta OTP untuk menyalakan/mematikan 2FA.
 	@PostMapping("/api/account/security/two-factor")
 	OtpResponse configure(@Valid @RequestBody TwoFactorRequest body, HttpServletRequest request) {
-		throttle.checkIp(request.getRemoteAddr());
 		return service.configure(request.getSession(false), body.enabled());
 	}
 
@@ -44,14 +42,19 @@ class AccountSecurityController {
 	// POST kirim ulang OTP.
 	@PostMapping("/api/auth/two-factor/resend")
 	OtpResponse resend(HttpServletRequest request) {
-		throttle.checkIp(request.getRemoteAddr());
+		limitAnonymous(request);
 		return otps.resend(request.getSession(false));
 	}
 
 	// POST verifikasi kode OTP.
 	@PostMapping("/api/auth/two-factor/verify")
 	VerifiedResponse verify(@Valid @RequestBody OtpRequest body, HttpServletRequest request) {
-		throttle.checkIp(request.getRemoteAddr());
+		limitAnonymous(request);
 		return service.verify(request, body.otp());
+	}
+
+	// Batas per IP hanya bagi yang belum masuk (OTP login).
+	private void limitAnonymous(HttpServletRequest request) {
+		if (AccountSecurityService.userId(request.getSession(false)) == null) throttle.checkIp(request.getRemoteAddr());
 	}
 }

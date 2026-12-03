@@ -72,10 +72,23 @@ class EmailOtpServiceTest {
 	@Test
 	void sendLimitIsPerAccountAcrossSessionsAndPurposes() {
 		for (int i = 0; i < 5; i++) {
-			service.start(new MockHttpSession(), user, Purpose.ENABLE, null);
+			service.start(new MockHttpSession(), user, Purpose.LOGIN, null);
 			now.addAndGet(EmailOtpService.COOLDOWN_MS);
 		}
 		assertThrows(TooManyRequestsException.class, () -> service.start(new MockHttpSession(), user, Purpose.LOGIN, null));
+		// Kuota login yang habis tidak menahan aksi di halaman Keamanan.
+		assertDoesNotThrow(() -> service.start(new MockHttpSession(), user, Purpose.ENABLE, null));
+	}
+
+	// Aksi halaman Keamanan: tanpa jeda dan tanpa kuota, serta tidak memakan kuota login.
+	@Test
+	void securityPageOtpHasNoSendLimit() {
+		for (Purpose purpose : new Purpose[] {Purpose.PASSWORD, Purpose.ENABLE, Purpose.DISABLE}) {
+			for (int i = 0; i < 10; i++) service.start(session, user, purpose, null);
+			var response = assertDoesNotThrow(() -> service.resend(session));
+			assertEquals(java.time.Instant.ofEpochMilli(now.get()), response.resendAfter());
+		}
+		assertDoesNotThrow(() -> service.start(new MockHttpSession(), user, Purpose.LOGIN, null));
 	}
 
 	// Gagal kirim tidak membuat tantangan dan tidak menahan percobaan ulang.

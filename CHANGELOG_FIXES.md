@@ -2,6 +2,20 @@
 
 Terbaru di atas. Cari riwayat dengan `grep -n -i "<gejala>" CHANGELOG_FIXES.md`.
 
+### Fix #30 — Halaman Keamanan: "Terlalu banyak percobaan. Coba lagi dalam 2074 detik"
+
+| | |
+|---|---|
+| **Tanggal** | 2026-12-03 |
+| **File** | `EmailOtpService.java`, `AccountSecurityService.java`, `AccountSecurityController.java` |
+| **Masalah** | Buat/ganti kata sandi dan toggle 2FA tertahan sampai 2074 detik. |
+| **Akar** | Kuota 5 kirim OTP per jam per akun (angka sebesar itu hanya bisa dari sana), ditambah jeda 60 detik, batas per IP, dan jeda salah kata sandi. |
+| **Fix** | Atas permintaan pemilik: semua pembatas itu dilepas untuk aksi saat sudah login (PASSWORD, ENABLE, DISABLE). OTP login (belum masuk) tetap dibatasi; maksimum 5 salah per kode tetap. |
+| **Verifikasi** | 24 tes unit dan 6 tes integrasi (`db_vendoria_apitest`) lulus. Belum dicoba di browser/prod. |
+| **Pelajaran** | Risiko yang diterima: sesi curian bisa menebak kata sandi lama tanpa jeda; kirim OTP berulang bisa menghabiskan kuota Resend. |
+| **Log Keyword** | "Terlalu banyak percobaan", TooManyRequests, kuota OTP, AuthThrottle |
+| **Deploy** | Belum (di server) |
+
 ### Fix #29 — 2FA OTP email: vendor/admin terpental ke dashboard, halaman OTP tak pernah tampil
 
 | | |
