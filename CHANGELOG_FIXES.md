@@ -2,6 +2,20 @@
 
 Terbaru di atas. Cari riwayat dengan `grep -n -i "<gejala>" CHANGELOG_FIXES.md`.
 
+### Fix #29 — 2FA OTP email: vendor/admin terpental ke dashboard, halaman OTP tak pernah tampil
+
+| | |
+|---|---|
+| **Tanggal** | 2026-12-03 |
+| **File** | `src/components/RoleRouteBoundary.jsx` |
+| **Masalah** | Di prod, vendor menyalakan 2FA: OTP terkirim, tetapi browser berakhir di `/vendor/dashboard`, bukan halaman isi OTP. |
+| **Akar** | Penjaga rute memaksa vendor yang sudah login ke `/vendor/<nama>` dan admin ke `/admin`; `/two-factor-verification` ada di luar keduanya. Login 2FA tidak kena karena user belum dianggap masuk. |
+| **Fix** | `/two-factor-verification` dikecualikan untuk semua peran. |
+| **Verifikasi** | Browser, API tiruan. Sebelum: toggle vendor -> `/vendor/dashboard`, admin -> `/admin`. Sesudah: vendor tiba di halaman OTP lalu kembali ke `/vendor/keamanan` dengan pesan sukses; vendor/admin/customer bisa membuka halaman OTP; URL mirip tetap dijaga; login 2FA vendor/admin tetap ke dashboard. |
+| **Pelajaran** | Halaman lintas peran harus dikecualikan di `RoleRouteBoundary`. Admin belum punya UI untuk menyalakan 2FA. |
+| **Log Keyword** | 2FA, OTP email, `/two-factor-verification`, RoleRouteBoundary, redirect dashboard |
+| **Deploy** | Belum (di server) |
+
 ### Fix #28 — Katalog: ruang kosong besar, footer menimpa isi, pagination tidak ke atas
 
 | | |

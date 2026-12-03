@@ -13,6 +13,9 @@ export default function RoleRouteBoundary({ children }) {
   // Yang sudah login tidak perlu melihat halaman masuk/daftar.
   if (user && /^\/(login|register)\/?$/i.test(pathname)) return <Navigate to={authDestination(user.role)} replace />;
 
+  // Halaman OTP milik semua peran, juga saat sudah login (ubah 2FA / buat kata sandi).
+  if (/^\/two-factor-verification\/?$/i.test(pathname)) return children;
+
   // Admin hanya boleh berada di /admin.
   if (user?.role === 'admin' && !/^\/admin(?:\/|$)/.test(pathname)) {
     return <Navigate to="/admin" replace />;
